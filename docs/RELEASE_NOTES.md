@@ -2,9 +2,21 @@
 
 [Polska wersja](RELEASE_NOTES_PL.md)
 
+## SX1262, SX1276, CC1101: no SPI access from the main loop after boot
+
+- **Restart ~10 s after boot, mostly under heavy traffic (SX1262, SX1276, CC1101).** The boot register report was read over SPI from the main loop about 10 s after start, while the receive task could be reading a frame from the same device. Two tasks on one SPI device ended in `assert failed: spi_device_release_bus` and a restart. The registers are now read at the end of the driver's `setup()`, before the receive task starts, and only printed later. The log lines are the same. LR1121 already worked this way. Reported and analysed by **[@andy80000](https://github.com/andy80000)** ([issue #48](https://github.com/Kustonium/esphome-wmbus-bridge-rawonly/issues/48)).
+- **ESP-NOW repeater bridge, two optional additions in [examples/repeater-espnow](https://github.com/Kustonium/esphome-wmbus-bridge-rawonly/tree/main/examples/repeater-espnow):**
+  - `stall_ring.h`, a measuring ring of link counters in RTC memory (the last 10 min in 30 s steps), published after a restart;
+  - `WMBUS_BRIDGE_ANSWER_ONLY_ACCEPTED` for more than one bridge in range of the same node.
+
+  Both are off unless you add them to the bridge YAML, so an existing bridge needs no flash.
+
+---
+
 ## CC1101: the FIFO byte count is read until two reads agree
 
 - **CC1101:** the number of bytes waiting in the receive FIFO (`RXBYTES`) changes while a frame arrives, and the datasheet (section 10.3, errata) warns that a single SPI read of such a register can come back corrupt (about 80 ppm per read). A corrupt count larger than what the FIFO holds would read past its end and put garbage into the frame. The count is now read until two consecutive reads agree (at most six reads), and the overflow bit and the count come from that one read. Rare, so no visible change is expected; it removes one way a frame could be lost.
+- **ESP-NOW repeater bridge (C3 example): `idf_send_async: true` under `mqtt:`.** On ESP-IDF, `publish()` blocks the loop by default, and the bridge sends two QoS 1 messages per frame, so a slow network could trip the task watchdog (bench: about 6 reboots a day; with the option, none in the following day). If your bridge YAML was made from the old example, add this line and **flash only the bridge**.
 
 ## Documentation: support terms, security, licensing
 

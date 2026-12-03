@@ -143,6 +143,8 @@ class SX1262 : public RadioTransceiver {
   bool read_channel_rssi_dbm(int8_t *out) override;
   bool take_rssi_diag(RssiDiag &out) override;
   const char *get_name() override;
+  // Prints the boot snapshot only. Must not touch SPI: it runs in the main task
+  // in parallel with radio_recv (see capture_boot_status_()).
   void log_reg_status() override;
   void dump_debug_status(const char *reason) override;
 
@@ -159,6 +161,8 @@ class SX1262 : public RadioTransceiver {
   void log_candidate_registers_(const char *stage,
                                 const std::array<uint8_t, CANDIDATE_REGISTER_COUNT> &snapshot);
   uint16_t get_irq_status_();
+  // Boot snapshot, read once at the end of setup() (before radio_recv exists).
+  void capture_boot_status_();
 
   // Raw SX126x status byte (GetStatus). Chip mode lives in bits 6:4 and is the
   // SX126x answer to "is the receiver actually running": cmd_read_() discards
@@ -175,6 +179,12 @@ class SX1262 : public RadioTransceiver {
 
   std::array<uint8_t, CANDIDATE_REGISTER_COUNT> reset_register_snapshot_{};
   bool reset_register_snapshot_valid_{false};
+  std::array<uint8_t, CANDIDATE_REGISTER_COUNT> configured_register_snapshot_{};
+  bool boot_status_valid_{false};
+  uint8_t boot_reg_rx_gain_{0}, boot_reg_sync0_{0}, boot_reg_sync1_{0}, boot_reg_sync2_{0};
+  uint8_t boot_agc_cal_h_{0}, boot_agc_cal_l_{0};
+  uint8_t boot_agc_tune12_{0}, boot_agc_tune34_{0}, boot_agc_tune56_{0}, boot_agc_tune78_{0};
+  uint8_t boot_agc_tune910_{0}, boot_agc_tune1112_{0}, boot_agc_tune13_{0}, boot_agc_first_{0};
 
   // Which of the two receive paths produced a frame. Doubles as the index into
   // rssi_diag_reported_, so the values must stay 0/1.

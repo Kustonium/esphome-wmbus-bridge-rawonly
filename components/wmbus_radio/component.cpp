@@ -680,6 +680,7 @@ if (!this->boot_log_done_ && this->radio != nullptr) {
                                "  tcxo_pin: nieustawiony -> OK dla zwyklych plytek SX1276; LilyGO T3 V3.0 TCXO uzywa tcxo_pin: GPIO12"));
         }
       }
+      // log_reg_status() must not touch SPI: this runs in the main task, in parallel with radio_recv.
       this->radio->log_reg_status();
     } else if (strcmp(radio_name, "SX1262") == 0 && this->sx1262_yaml_sanity_configured_) {
       const bool t1_like = this->radio->get_listen_mode() == LISTEN_MODE_T1 || this->radio->get_listen_mode() == LISTEN_MODE_BOTH;
@@ -754,6 +755,7 @@ if (!this->boot_log_done_ && this->radio != nullptr) {
                  LOG_TR("  rf_sw_pin: not configured -> OK for boards without a module RF switch; REQUIRED on XIAO ESP32-S3 + Wio-SX1262 (GPIO38), otherwise ~30 dB less sensitivity",
                         "  rf_sw_pin: nieustawiony -> OK dla plytek bez przelacznika RF w module; WYMAGANE na XIAO ESP32-S3 + Wio-SX1262 (GPIO38), inaczej czulosc nizsza o ~30 dB"));
       }
+      // log_reg_status() must not touch SPI: this runs in the main task, in parallel with radio_recv.
       this->radio->log_reg_status();
     } else {
       ESP_LOGI(TAG,
@@ -777,6 +779,7 @@ if (!this->boot_log_done_ && this->radio != nullptr) {
                  this->cc1101_yaml_gdo0_ ? "configured" : "MISSING",
                  this->cc1101_yaml_gdo2_ ? "configured" : "MISSING");
       }
+      // log_reg_status() must not touch SPI: this runs in the main task, in parallel with radio_recv.
       this->radio->log_reg_status();
     }
 

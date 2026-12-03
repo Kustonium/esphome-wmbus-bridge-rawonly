@@ -735,37 +735,72 @@ bool CC1101::validate_startup_config_() {
   return ok;
 }
 
+void CC1101::read_debug_regs_(DebugRegs &r) {
+  r.partnum = this->read_status_(REG_PARTNUM);
+  r.version = this->read_status_(REG_VERSION);
+  r.marc_raw = this->read_status_(REG_MARCSTATE);
+  r.rxbytes_raw = this->read_status_(REG_RXBYTES);
+  r.iocfg2 = this->read_reg_(REG_IOCFG2);
+  r.iocfg0 = this->read_reg_(REG_IOCFG0);
+  r.fifothr = this->read_reg_(REG_FIFOTHR);
+  r.pktctrl1 = this->read_reg_(REG_PKTCTRL1);
+  r.pktctrl0 = this->read_reg_(REG_PKTCTRL0);
+  r.fsctrl1 = this->read_reg_(REG_FSCTRL1);
+  r.mdmcfg4 = this->read_reg_(REG_MDMCFG4);
+  r.mdmcfg3 = this->read_reg_(REG_MDMCFG3);
+  r.mdmcfg2 = this->read_reg_(REG_MDMCFG2);
+  r.deviatn = this->read_reg_(REG_DEVIATN);
+  r.foccfg = this->read_reg_(REG_FOCCFG);
+  r.bscfg = this->read_reg_(REG_BSCFG);
+  r.agc2 = this->read_reg_(REG_AGCCTRL2);
+  r.agc1 = this->read_reg_(REG_AGCCTRL1);
+  r.agc0 = this->read_reg_(REG_AGCCTRL0);
+  r.frend1 = this->read_reg_(REG_FREND1);
+  r.fscal3 = this->read_reg_(REG_FSCAL3);
+  r.sync1 = this->read_reg_(REG_SYNC1);
+  r.sync0 = this->read_reg_(REG_SYNC0);
+  r.gdo0 = this->gdo0_pin_ != nullptr ? (int) this->gdo0_pin_->digital_read() : -1;
+  r.gdo2 = this->gdo2_pin_ != nullptr ? (int) this->gdo2_pin_->digital_read() : -1;
+  r.valid = true;
+}
+
+// Reads and prints. Used from the receive task and from setup(); never from loop().
 void CC1101::dump_debug_status(const char *reason) {
-  const uint8_t partnum = this->read_status_(REG_PARTNUM);
-  const uint8_t version = this->read_status_(REG_VERSION);
-  const uint8_t marc_raw = this->read_status_(REG_MARCSTATE);
+  DebugRegs r;
+  this->read_debug_regs_(r);
+  this->print_debug_status_(reason, r);
+}
+
+// Prints a snapshot taken by read_debug_regs_(). No SPI access.
+void CC1101::print_debug_status_(const char *reason, const DebugRegs &r) {
+  const uint8_t partnum = r.partnum;
+  const uint8_t version = r.version;
+  const uint8_t marc_raw = r.marc_raw;
+  const uint8_t rxbytes_raw = r.rxbytes_raw;
+  const uint8_t iocfg2 = r.iocfg2;
+  const uint8_t iocfg0 = r.iocfg0;
+  const uint8_t fifothr = r.fifothr;
+  const uint8_t pktctrl1 = r.pktctrl1;
+  const uint8_t pktctrl0 = r.pktctrl0;
+  const uint8_t fsctrl1 = r.fsctrl1;
+  const uint8_t mdmcfg4 = r.mdmcfg4;
+  const uint8_t mdmcfg3 = r.mdmcfg3;
+  const uint8_t mdmcfg2 = r.mdmcfg2;
+  const uint8_t deviatn = r.deviatn;
+  const uint8_t foccfg = r.foccfg;
+  const uint8_t bscfg = r.bscfg;
+  const uint8_t agc2 = r.agc2;
+  const uint8_t agc1 = r.agc1;
+  const uint8_t agc0 = r.agc0;
+  const uint8_t frend1 = r.frend1;
+  const uint8_t fscal3 = r.fscal3;
+  const uint8_t sync1 = r.sync1;
+  const uint8_t sync0 = r.sync0;
   const uint8_t marc = marc_raw & 0x1F;
-  const uint8_t rxbytes_raw = this->read_status_(REG_RXBYTES);
   const uint8_t rxbytes = rxbytes_raw & 0x7F;
   const bool overflow = (rxbytes_raw & 0x80) != 0;
-
-  const uint8_t iocfg2 = this->read_reg_(REG_IOCFG2);
-  const uint8_t iocfg0 = this->read_reg_(REG_IOCFG0);
-  const uint8_t fifothr = this->read_reg_(REG_FIFOTHR);
-  const uint8_t pktctrl1 = this->read_reg_(REG_PKTCTRL1);
-  const uint8_t pktctrl0 = this->read_reg_(REG_PKTCTRL0);
-  const uint8_t fsctrl1 = this->read_reg_(REG_FSCTRL1);
-  const uint8_t mdmcfg4 = this->read_reg_(REG_MDMCFG4);
-  const uint8_t mdmcfg3 = this->read_reg_(REG_MDMCFG3);
-  const uint8_t mdmcfg2 = this->read_reg_(REG_MDMCFG2);
-  const uint8_t deviatn = this->read_reg_(REG_DEVIATN);
-  const uint8_t foccfg = this->read_reg_(REG_FOCCFG);
-  const uint8_t bscfg = this->read_reg_(REG_BSCFG);
-  const uint8_t agc2 = this->read_reg_(REG_AGCCTRL2);
-  const uint8_t agc1 = this->read_reg_(REG_AGCCTRL1);
-  const uint8_t agc0 = this->read_reg_(REG_AGCCTRL0);
-  const uint8_t frend1 = this->read_reg_(REG_FREND1);
-  const uint8_t fscal3 = this->read_reg_(REG_FSCAL3);
-  const uint8_t sync1 = this->read_reg_(REG_SYNC1);
-  const uint8_t sync0 = this->read_reg_(REG_SYNC0);
-
-  const int gdo0 = this->gdo0_pin_ != nullptr ? (int) this->gdo0_pin_->digital_read() : -1;
-  const int gdo2 = this->gdo2_pin_ != nullptr ? (int) this->gdo2_pin_->digital_read() : -1;
+  const int gdo0 = r.gdo0;
+  const int gdo2 = r.gdo2;
 
   const bool after_setup = reason != nullptr && std::strcmp(reason, "after_setup") == 0;
   // boot_log and after_setup look at one instant. "No sync right now" is the normal
@@ -976,9 +1011,10 @@ void CC1101::dump_debug_status(const char *reason) {
 }
 
 void CC1101::log_reg_status() {
-  // Reuse the existing CC1101 register/status dump after the delayed boot log.
-  // This keeps the RX path and startup validation logic unchanged.
-  this->dump_debug_status("boot_log");
+  // Prints the snapshot taken at the end of setup(). Must not touch SPI: this
+  // runs in the main task in parallel with radio_recv.
+  if (!this->boot_regs_.valid) return;
+  this->print_debug_status_("boot_log", this->boot_regs_);
 }
 
 static const char *const CC1101_KEY_RX_BW = "wmbus_radio.cc1101_rx_bw";
@@ -1028,12 +1064,17 @@ void CC1101::setup() {
   }
   this->rf_params_str_ = rf_buf;
   if (!this->validate_startup_config_()) {
-    this->dump_debug_status("startup_config_error");
+    this->read_debug_regs_(this->boot_regs_);
+    this->print_debug_status_("startup_config_error", this->boot_regs_);
     this->mark_failed();
     return;
   }
   this->restart_rx();
-  this->dump_debug_status("after_setup");
+  // One SPI read serves both the after_setup report and the later boot_log
+  // print (log_reg_status() is not allowed to read SPI). radio_recv does not
+  // exist yet, so nothing else is on the bus.
+  this->read_debug_regs_(this->boot_regs_);
+  this->print_debug_status_("after_setup", this->boot_regs_);
 }
 
 void CC1101::dump_config() {

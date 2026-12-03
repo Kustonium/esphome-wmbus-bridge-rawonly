@@ -23,10 +23,15 @@ esphome:
   name_add_mac_suffix: false
   includes:
     - repeater_bridge.h
+    # OPTIONAL diagnostics (1/4): link-counter ring in RTC memory, see stall_ring.h.
+    # Uncomment all four marked places together. The bridge picks the file up by itself.
+    # - stall_ring.h
   on_boot:
     priority: 600
     then:
       - lambda: wmbus_repeater_bridge::setup(id(espnow_link), &id(accepted_node));
+      # OPTIONAL diagnostics (2/4):
+      # - lambda: stall_ring::setup();
   # platformio_options:
   #   build_flags:
   #     - -DWMBUS_LOG_LANG_PL
@@ -81,6 +86,14 @@ mqtt:
   #     (QoS 1, dwie wiadomości na ramkę); przy wolnej sieci to wywołuje task
   #     watchdog. Zmierzone 26-27.11: 6 restartów dziennie przed, 0 po.
   idf_send_async: true
+  # OPTIONAL diagnostics (3/4): after connecting, publish the ring of the PREVIOUS run
+  # (what the link did in the 10 min before the restart) as retained JSON. Empty after
+  # a power-up, then nothing is published (an older retained document stays).
+  # on_connect:
+  #   - lambda: |-
+  #       auto *m = mqtt::global_mqtt_client;
+  #       const std::string r = stall_ring::json();
+  #       if (m != nullptr && !r.empty()) m->publish("wmbus/repeater/diag/stall_ring", r, 1, true);
 
 # Clock for the node (it has no network): sent in every ACK. Also the key for
 # log anonymizing.
@@ -115,6 +128,10 @@ interval:
           if (m != nullptr && m->is_connected()) m->publish("wmbus/repeater/link", j, 0, false);
           ESP_LOGI("repeater_bridge", "60 s: %s", j.c_str());
           wmbus_repeater_bridge::publish_health();  // node pulse as wmbus/<node>/health (via espnow)
+  # OPTIONAL diagnostics (4/4): the ring needs a tick every second.
+  # - interval: 1s
+  #   then:
+  #     - lambda: stall_ring::tick(mqtt::global_mqtt_client != nullptr && mqtt::global_mqtt_client->is_connected());
 
 debug:
   update_interval: 60s
