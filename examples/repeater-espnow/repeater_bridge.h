@@ -59,6 +59,16 @@
 #include "esphome/components/espnow/espnow_component.h"
 #include "esphome/components/mqtt/mqtt_client.h"
 
+// Optional measuring instrument (stall_ring.h, see there). Present in the build only
+// when the file is listed in esphome: includes:. Otherwise every hook is a no-op.
+#if __has_include("stall_ring.h")
+#include "stall_ring.h"
+#define WMBUS_STALL_RING 1
+#define STALL_HOOK(call) stall_ring::call
+#else
+#define STALL_HOOK(call) ((void) 0)
+#endif
+
 namespace wmbus_repeater_bridge {
 
 static const char *const TAG = "repeater_bridge";
@@ -219,7 +229,11 @@ static bool mqtt_ready() {
 static void send_data_ack(const uint8_t *to, uint16_t seq) {
   if (g.now == nullptr) return;
   std::vector<uint8_t> p{0x12, (uint8_t) (seq >> 8), (uint8_t) (seq & 0xFF)};
+#ifdef WMBUS_STALL_RING
+  STALL_HOOK(inc_ack_tx(g.now->send(to, p, &stall_ring::on_ack_delivery)));
+#else
   g.now->send(to, p);
+#endif
 }
 
 static void send_ack(const uint8_t *to) {
@@ -289,7 +303,18 @@ static void handle_hello(const uint8_t *src, int rssi, const uint8_t *data, uint
       }
     }
   }
+#ifdef WMBUS_BRIDGE_ANSWER_ONLY_ACCEPTED
+  // Opt-in for more than one bridge in range of the same node. A node links to
+  // the first bridge that answers its HELLO, accepted or not, and stays with it
+  // while it keeps answering - so a second bridge that answers "not accepted"
+  // could hold the node without taking a single frame, and a fresh one would
+  // take the node over on its own. Here a bridge answers only its accepted
+  // node and never accepts by itself: pair with "accept strongest" (the node is
+  // still listed among the candidates, touch() above recorded it).
+  if (!is_accepted(src)) return;
+#else
   if (*g.accepted == 0) accept(src);
+#endif
   send_ack(src);
   if (is_accepted(src)) {
     ensure_set_subscription(b);
@@ -335,6 +360,7 @@ static void handle_data(const uint8_t *src, int rssi, const uint8_t *data, uint1
   }
   if (!mqtt_ready()) {
     // No MQTT, no confirmation - the frame stays in the node buffer and comes again.
+    STALL_HOOK(inc_no_mqtt());
     if (g.n_unready++ % 20 == 0)
       ESP_LOGW(TAG, RPT_TR("no MQTT - frame seq=%u stays in the node buffer", "brak MQTT - ramka seq=%u zostaje w buforze plytki"), (unsigned) seq);
     return;
@@ -412,6 +438,7 @@ static void handle_data(const uint8_t *src, int rssi, const uint8_t *data, uint1
   const bool published = m != nullptr && m->is_connected() &&
                          m->publish("wmbus/" + b.name + "/telegram", hex, WMBUS_BRIDGE_FRAME_QOS, false) &&
                          m->publish("wmbus/" + b.name + "/rx", std::string(rx), WMBUS_BRIDGE_FRAME_QOS, false);
+  STALL_HOOK(inc_mqtt_pub(published));
   if (!published) {
     ESP_LOGW(TAG, RPT_TR("publish of seq=%u failed - frame stays in the node buffer", "publikacja seq=%u nieudana - ramka zostaje w buforze plytki"), (unsigned) seq);
     return;
@@ -523,6 +550,7 @@ static void ensure_set_subscription(const Board &b) {
 // Called from on_receive and on_broadcast of the espnow component.
 // size is uint16_t: with espnow max_payload_size > 250 (ESP-NOW v2) a packet is longer than 255 B.
 inline void on_packet(const esphome::espnow::ESPNowRecvInfo &info, const uint8_t *data, uint16_t size) {
+  STALL_HOOK(inc_rx());
   if (size < 1) return;
   const int rssi = info.rx_ctrl != nullptr ? info.rx_ctrl->rssi : 0;
   switch (data[0]) {
@@ -531,6 +559,7 @@ inline void on_packet(const esphome::espnow::ESPNowRecvInfo &info, const uint8_t
       break;
     case 0x01:
     case 0x02:
+      STALL_HOOK(inc_rx_data());
       handle_data(info.src_addr, rssi, data, size);
       break;
     case 0x13:
@@ -546,7 +575,11 @@ inline void on_packet(const esphome::espnow::ESPNowRecvInfo &info, const uint8_t
 inline void forget() {
   *g.accepted = 0;
   g.last_seq = -1;
+#ifdef WMBUS_BRIDGE_ANSWER_ONLY_ACCEPTED
+  ESP_LOGI(TAG, RPT_TR("accepted node forgotten - accept one with \"accept strongest\"", "zapomniana przyjeta plytka - przyjmij przyciskiem \"przyjmij najsilniejsza\""));
+#else
   ESP_LOGI(TAG, RPT_TR("accepted node forgotten - the next one to say HELLO will be accepted", "zapomniana przyjeta plytka - nastepna zglaszajaca sie zostanie przyjeta"));
+#endif
 }
 
 inline void accept_strongest() {

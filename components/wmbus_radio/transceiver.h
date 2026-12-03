@@ -108,6 +108,8 @@ public:
   bool diag_verbose() const { return this->diag_verbose_; }
 
   // Optional register dump logged once at boot (called from component boot log).
+  // Must NOT touch SPI: it is called from Radio::loop() in the main task while the
+  // radio_recv task may be using the same SPI device. Read in setup(), print here.
   virtual void log_reg_status() {}
 
   // Optional: report SX126x device errors captured during boot clear.

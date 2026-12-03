@@ -44,10 +44,26 @@ class CC1101 : public RadioTransceiver {
   bool consume_rx_abort_request() override;
   uint32_t take_fifo_overrun_count() override;
   void dump_debug_status(const char *reason) override;
+  // Prints the boot snapshot only. Must not touch SPI: it runs in the main task
+  // in parallel with radio_recv.
   void log_reg_status() override;
   bool take_frame_freq_error(int32_t *afc_hz, int32_t *fei_hz) override;
 
+
  protected:
+  // Registers and pin levels behind dump_debug_status(), split from the printing
+  // so the boot snapshot can be read in setup() and printed later without SPI.
+  struct DebugRegs {
+    bool valid{false};
+    uint8_t partnum{0}, version{0}, marc_raw{0}, rxbytes_raw{0};
+    uint8_t iocfg2{0}, iocfg0{0}, fifothr{0}, pktctrl1{0}, pktctrl0{0}, fsctrl1{0};
+    uint8_t mdmcfg4{0}, mdmcfg3{0}, mdmcfg2{0}, deviatn{0}, foccfg{0}, bscfg{0};
+    uint8_t agc2{0}, agc1{0}, agc0{0}, frend1{0}, fscal3{0}, sync1{0}, sync0{0};
+    int gdo0{-1}, gdo2{-1};
+  };
+  void read_debug_regs_(DebugRegs &r);
+  void print_debug_status_(const char *reason, const DebugRegs &r);
+  DebugRegs boot_regs_{};
   InternalGPIOPin *gdo0_pin_{nullptr};
   InternalGPIOPin *gdo2_pin_{nullptr};
 

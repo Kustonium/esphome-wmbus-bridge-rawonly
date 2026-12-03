@@ -1606,6 +1606,9 @@ void SX1262::setup() {
   }
 
   this->restart_rx();
+  // Last SPI access of setup(): the boot snapshot that log_reg_status() prints
+  // later. radio_recv does not exist yet, so nothing else is on the bus.
+  this->capture_boot_status_();
   ESP_LOGV(TAG, "SX1262 setup done");
 }
 
@@ -1701,32 +1704,57 @@ void SX1262::dump_debug_status(const char *reason) {
   }
 }
 
+// Reads the boot snapshot over SPI. Called only from setup(), after the last
+// restart_rx() and before the radio_recv task exists, so it is the only user of
+// the SPI device. log_reg_status() runs later from loop() and must not touch SPI.
+void SX1262::capture_boot_status_() {
+  this->capture_candidate_registers_(this->configured_register_snapshot_);
+
+  // SX1262 uses 16-bit register addresses; reading via CMD_READ_REGISTER.
+  this->boot_reg_rx_gain_ = this->read_register8_(REG_RX_GAIN);
+  this->boot_reg_sync0_ = this->read_register8_(REG_SYNC_WORD_0);
+  this->boot_reg_sync1_ = this->read_register8_(REG_SYNC_WORD_0 + 1);
+  this->boot_reg_sync2_ = this->read_register8_(REG_SYNC_WORD_0 + 2);
+  this->boot_agc_cal_h_ = this->read_register8_(REG_AGC_RSSI_MEAS_CAL_H);
+  this->boot_agc_cal_l_ = this->read_register8_(REG_AGC_RSSI_MEAS_CAL_L);
+  this->boot_agc_tune12_ = this->read_register8_(REG_AGC_GAIN_TUNE_1_2);
+  this->boot_agc_tune34_ = this->read_register8_(REG_AGC_GAIN_TUNE_3_4);
+  this->boot_agc_tune56_ = this->read_register8_(REG_AGC_GAIN_TUNE_5_6);
+  this->boot_agc_tune78_ = this->read_register8_(REG_AGC_GAIN_TUNE_7_8);
+  this->boot_agc_tune910_ = this->read_register8_(REG_AGC_GAIN_TUNE_9_10);
+  this->boot_agc_tune1112_ = this->read_register8_(REG_AGC_GAIN_TUNE_11_12);
+  this->boot_agc_tune13_ = this->read_register8_(REG_AGC_GAIN_TUNE_13);
+  this->boot_agc_first_ = this->read_register8_(REG_AGC_FIRST_POWER_THRESHOLD);
+  this->boot_status_valid_ = true;
+}
+
+// Prints the snapshot taken by capture_boot_status_(). No SPI here: this runs
+// in the main task while radio_recv may be using the same SPI device.
 void SX1262::log_reg_status() {
   // TEST INSTRUMENTATION: print both snapshots here, when ESPHome emits the
-  // normal visible component report. Capture the live state immediately before
-  // printing it; logging itself performs no further SPI transactions.
+  // normal visible component report. The values are from the end of setup(),
+  // not from the moment of printing: SPI is used by one task only (radio_recv),
+  // and reading from loop() raced with it (spi_device_release_bus assert).
   if (this->reset_register_snapshot_valid_) {
     this->log_candidate_registers_("after_reset", this->reset_register_snapshot_);
   }
-  std::array<uint8_t, CANDIDATE_REGISTER_COUNT> configured_snapshot{};
-  this->capture_candidate_registers_(configured_snapshot);
-  this->log_candidate_registers_("rx_configured", configured_snapshot);
+  if (!this->boot_status_valid_) return;
+  this->log_candidate_registers_("rx_configured", this->configured_register_snapshot_);
 
-  // SX1262 uses 16-bit register addresses; reading via CMD_READ_REGISTER.
-  const uint8_t reg_rx_gain  = this->read_register8_(REG_RX_GAIN);
-  const uint8_t reg_sync0    = this->read_register8_(REG_SYNC_WORD_0);
-  const uint8_t reg_sync1    = this->read_register8_(REG_SYNC_WORD_0 + 1);
-  const uint8_t reg_sync2    = this->read_register8_(REG_SYNC_WORD_0 + 2);
-  const uint8_t agc_cal_h    = this->read_register8_(REG_AGC_RSSI_MEAS_CAL_H);
-  const uint8_t agc_cal_l    = this->read_register8_(REG_AGC_RSSI_MEAS_CAL_L);
-  const uint8_t agc_tune12   = this->read_register8_(REG_AGC_GAIN_TUNE_1_2);
-  const uint8_t agc_tune34   = this->read_register8_(REG_AGC_GAIN_TUNE_3_4);
-  const uint8_t agc_tune56   = this->read_register8_(REG_AGC_GAIN_TUNE_5_6);
-  const uint8_t agc_tune78   = this->read_register8_(REG_AGC_GAIN_TUNE_7_8);
-  const uint8_t agc_tune910  = this->read_register8_(REG_AGC_GAIN_TUNE_9_10);
-  const uint8_t agc_tune1112 = this->read_register8_(REG_AGC_GAIN_TUNE_11_12);
-  const uint8_t agc_tune13   = this->read_register8_(REG_AGC_GAIN_TUNE_13);
-  const uint8_t agc_first    = this->read_register8_(REG_AGC_FIRST_POWER_THRESHOLD);
+  const uint8_t reg_rx_gain  = this->boot_reg_rx_gain_;
+  const uint8_t reg_sync0    = this->boot_reg_sync0_;
+  const uint8_t reg_sync1    = this->boot_reg_sync1_;
+  const uint8_t reg_sync2    = this->boot_reg_sync2_;
+  const uint8_t agc_cal_h    = this->boot_agc_cal_h_;
+  const uint8_t agc_cal_l    = this->boot_agc_cal_l_;
+  const uint8_t agc_tune12   = this->boot_agc_tune12_;
+  const uint8_t agc_tune34   = this->boot_agc_tune34_;
+  const uint8_t agc_tune56   = this->boot_agc_tune56_;
+  const uint8_t agc_tune78   = this->boot_agc_tune78_;
+  const uint8_t agc_tune910  = this->boot_agc_tune910_;
+  const uint8_t agc_tune1112 = this->boot_agc_tune1112_;
+  const uint8_t agc_tune13   = this->boot_agc_tune13_;
+  const uint8_t agc_first    = this->boot_agc_first_;
 
   // sync_bits is printed because it is otherwise invisible from outside, and a
   // board running an unexpected value is exactly the kind of thing that gets

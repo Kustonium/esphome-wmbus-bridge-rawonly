@@ -228,6 +228,7 @@ void SX1276::setup() {
   const uint8_t revision = this->spi_read(0x42);
   if (revision < 0x11 || revision > 0x13) {
     ESP_LOGE(TAG, LOG_TR("Invalid silicon revision: %02X", "Nieprawidlowa rewizja ukladu: %02X"), revision);
+    this->capture_boot_status_();  // lets log_reg_status() still report what the chip answers
     return;
   }
 
@@ -318,16 +319,26 @@ void SX1276::setup() {
   this->chunk_idx_ = 0;
   this->frame_active_ = false;
 
+  // Boot snapshot for log_reg_status(). Read here because radio_recv does not
+  // exist yet; log_reg_status() runs later in the main task and must not use SPI.
+  // diag_verbose_ is not set yet at this point (Radio::setup() applies it after
+  // the transceiver's setup), so the bank is always captured and printed only
+  // when log_reg_status() finds diag_verbose_ on.
+  this->capture_boot_status_();
+
   ESP_LOGV(TAG, "SX1276 setup done (burst + tail-gap bridge)");
 }
 
+// Prints the snapshot taken at the end of setup(). No SPI here: this runs in
+// the main task while radio_recv may be using the same SPI device.
 void SX1276::log_reg_status() {
-  const uint8_t reg_version    = this->spi_read(REG_VERSION);
-  const uint8_t reg_op_mode    = this->spi_read(REG_OP_MODE);
-  const uint8_t reg_irq2       = this->spi_read(REG_IRQ_FLAGS2);
-  const uint8_t reg_rssi       = this->spi_read(REG_RSSI_VALUE);
-  const uint8_t reg_dio        = this->spi_read(REG_DIO_MAPPING1);
-  const uint8_t reg_fifo_thresh = this->spi_read(REG_FIFO_THRESH);
+  if (!this->boot_status_valid_) return;
+  const uint8_t reg_version    = this->boot_reg_version_;
+  const uint8_t reg_op_mode    = this->boot_reg_op_mode_;
+  const uint8_t reg_irq2       = this->boot_reg_irq2_;
+  const uint8_t reg_rssi       = this->boot_reg_rssi_;
+  const uint8_t reg_dio        = this->boot_reg_dio_;
+  const uint8_t reg_fifo_thresh = this->boot_reg_fifo_thresh_;
 
   ESP_LOGI(TAG, "RegVersion=0x%02X RegOpMode=0x%02X RegIrqFlags2=0x%02X RegRssiValue=0x%02X RegDioMapping1=0x%02X RegFifoThresh=0x%02X",
            reg_version, reg_op_mode, reg_irq2, reg_rssi, reg_dio, reg_fifo_thresh);
@@ -356,9 +367,29 @@ void SX1276::log_reg_status() {
 // the receive FIFO. Printed as "--" so the column alignment still matches the
 // datasheet's address grid.
 //
-// Runs from log_reg_status(), i.e. from the main task at boot, under verbose
-// diagnostics only. Five lines per boot.
+// Prints the bank captured at the end of setup() by capture_register_bank_();
+// called from log_reg_status() under verbose diagnostics only, so it does no
+// SPI. Five lines per boot.
 // ---------------------------------------------------------------------------
+void SX1276::capture_boot_status_() {
+  this->boot_reg_version_ = this->spi_read(REG_VERSION);
+  this->boot_reg_op_mode_ = this->spi_read(REG_OP_MODE);
+  this->boot_reg_irq2_ = this->spi_read(REG_IRQ_FLAGS2);
+  this->boot_reg_rssi_ = this->spi_read(REG_RSSI_VALUE);
+  this->boot_reg_dio_ = this->spi_read(REG_DIO_MAPPING1);
+  this->boot_reg_fifo_thresh_ = this->spi_read(REG_FIFO_THRESH);
+  this->capture_register_bank_();
+  this->boot_status_valid_ = true;
+}
+
+void SX1276::capture_register_bank_() {
+  for (uint8_t addr = 0x00; addr < 0x50; addr++) {
+    // 0x00 is RegFifo; reading it would pop a byte, so it stays 0 and is never printed.
+    this->boot_bank_[addr] = (addr == REG_FIFO) ? 0 : this->spi_read(addr);
+  }
+  this->boot_bank_5d_ = this->spi_read(0x5D);
+}
+
 void SX1276::dump_register_bank_() {
   ESP_LOGI(TAG, LOG_TR("Register bank (FSK, 0x00-0x4F; 0x00 = RegFifo, not read):", "Bank rejestrow (FSK, 0x00-0x4F; 0x00 = RegFifo, nieczytany):"));
   for (uint8_t base = 0x00; base < 0x50; base = (uint8_t) (base + 0x10)) {
@@ -370,11 +401,11 @@ void SX1276::dump_register_bank_() {
         pos += snprintf(line + pos, sizeof(line) - pos, " --");
         continue;
       }
-      pos += snprintf(line + pos, sizeof(line) - pos, " %02X", this->spi_read(addr));
+      pos += snprintf(line + pos, sizeof(line) - pos, " %02X", this->boot_bank_[addr]);
     }
     ESP_LOGI(TAG, "%s", line);
   }
-  ESP_LOGI(TAG, "  5D: %02X  (RegBitrateFrac)", this->spi_read(0x5D));
+  ESP_LOGI(TAG, "  5D: %02X  (RegBitrateFrac)", this->boot_bank_5d_);
 }
 
 // ---------------------------------------------------------------------------

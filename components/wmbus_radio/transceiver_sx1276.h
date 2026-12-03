@@ -50,6 +50,8 @@ class SX1276 : public RadioTransceiver {
   bool supports_weak_partial_start_abort() const override { return true; }
   bool consume_rx_abort_request() override;
   uint32_t take_fifo_overrun_count() override;
+  // Prints the boot snapshot only. Must not touch SPI: it runs in the main task
+  // in parallel with radio_recv.
   void log_reg_status() override;
   void dump_debug_status(const char *reason) override;
   bool take_frame_freq_error(int32_t *afc_hz, int32_t *fei_hz) override;
@@ -107,6 +109,14 @@ class SX1276 : public RadioTransceiver {
   // diffed - reading the registers beats arguing from the setup sequence about
   // which of them can possibly differ.
   void dump_register_bank_();
+  // Reads the bank into boot_bank_ (setup() only, before radio_recv exists).
+  void capture_register_bank_();
+  void capture_boot_status_();
+  std::array<uint8_t, 0x50> boot_bank_{};
+  uint8_t boot_bank_5d_{0};
+  bool boot_status_valid_{false};
+  uint8_t boot_reg_version_{0}, boot_reg_op_mode_{0}, boot_reg_irq2_{0};
+  uint8_t boot_reg_rssi_{0}, boot_reg_dio_{0}, boot_reg_fifo_thresh_{0};
 };
 
 }  // namespace wmbus_radio

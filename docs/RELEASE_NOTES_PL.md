@@ -2,9 +2,21 @@
 
 [English version](RELEASE_NOTES.md)
 
+## SX1262, SX1276, CC1101: bez dostępu do SPI z pętli głównej po starcie
+
+- **Restart ok. 10 s po starcie, głównie przy dużym ruchu (SX1262, SX1276, CC1101).** Raport rejestrów przy starcie był czytany po SPI z pętli głównej ok. 10 s po uruchomieniu, a zadanie odbioru mogło w tym czasie czytać ramkę z tego samego urządzenia. Dwa zadania na jednym urządzeniu SPI kończyły się `assert failed: spi_device_release_bus` i restartem. Teraz rejestry są czytane na końcu `setup()` sterownika, zanim wystartuje zadanie odbioru, a później tylko drukowane. Linie w logu są te same. LR1121 już tak działał. Zgłosił i przeanalizował **[@andy80000](https://github.com/andy80000)** ([zgłoszenie #48](https://github.com/Kustonium/esphome-wmbus-bridge-rawonly/issues/48)).
+- **Most przedłużacza ESP-NOW, dwa opcjonalne dodatki w [examples/repeater-espnow](https://github.com/Kustonium/esphome-wmbus-bridge-rawonly/tree/main/examples/repeater-espnow):**
+  - `stall_ring.h`, pierścień liczników łącza w pamięci RTC (ostatnie 10 min co 30 s), publikowany po restarcie;
+  - `WMBUS_BRIDGE_ANSWER_ONLY_ACCEPTED` dla więcej niż jednego mostu w zasięgu tej samej płytki.
+
+  Oba są wyłączone, dopóki nie dopiszesz ich do YAML-a mostu, więc istniejący most nie wymaga wgrywania.
+
+---
+
 ## CC1101: liczba bajtów w FIFO czytana do dwóch zgodnych odczytów
 
 - **CC1101:** liczba bajtów czekających w FIFO odbiornika (`RXBYTES`) zmienia się, gdy przychodzi ramka, a nota katalogowa (rozdział 10.3, errata) ostrzega, że pojedynczy odczyt SPI takiego rejestru może być przekłamany (ok. 80 ppm na odczyt). Przekłamana liczba większa niż zawartość FIFO oznaczałaby czytanie poza jego koniec i śmieci w ramce. Teraz liczba jest czytana, aż dwa kolejne odczyty się zgodzą (najwyżej sześć odczytów), a bit przepełnienia i liczba pochodzą z tego jednego odczytu. To rzadkie zdarzenie, więc widocznej zmiany nie należy się spodziewać; znika jeden sposób na utratę ramki.
+- **Most przedłużacza ESP-NOW (przykład C3): `idf_send_async: true` pod `mqtt:`.** Na ESP-IDF `publish()` domyślnie blokuje pętlę, a most wysyła dwie wiadomości QoS 1 na ramkę, więc wolna sieć mogła wywołać task watchdog (stanowisko: ok. 6 restartów dziennie; z tą opcją w kolejnej dobie zero). Jeśli Twój YAML mostu powstał ze starego przykładu, dopisz tę linię i **wgraj tylko most**.
 
 ## Dokumentacja: zasady wsparcia, bezpieczeństwo, licencja
 
