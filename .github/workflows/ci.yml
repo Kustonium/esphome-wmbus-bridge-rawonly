@@ -167,9 +167,10 @@ jobs:
           mkdir -p ci-build
           flat="ci-build/$(basename "$CONFIG")"
           cp "$CONFIG" "$flat"
-          # Configs that include a header or a package from their own folder
+          # Configs that include a header, a source file or a package from their own folder
           # (examples/repeater-espnow) need those files next to the copy.
           cp "$(dirname "$CONFIG")"/*.h ci-build/ 2>/dev/null || true
+          cp "$(dirname "$CONFIG")"/*.cpp ci-build/ 2>/dev/null || true
           cp "$(dirname "$CONFIG")"/*_common.yaml ci-build/ 2>/dev/null || true
           # Dummy secrets so config validation passes (compile-only, never flashed).
           cat > ci-build/secrets.yaml <<'EOF'

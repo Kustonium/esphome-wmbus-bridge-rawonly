@@ -71,6 +71,14 @@ czy odbieranych i dekodowanych ramek jest więcej, dlatego mierz tak:
    zgubiła druga.
 4. **Jedna zmiana naraz** i porównanie tego samego typu dnia (dzień roboczy
    z dniem roboczym).
+5. **Zamiana miejscami w blokach (A-B-B-A).** Dwie płytki albo anteny obok
+   siebie nie słyszą tego samego: kilka centymetrów zmienia, które liczniki
+   przechodzą (zobacz [scenariusz 19 w TROUBLESHOOTING](docs/TROUBLESHOOTING_PL.md#19-słaby-licznik-raz-jest-raz-go-nie-ma-albo-jedna-płytka-go-słyszy-a-druga-nie)).
+   Puść A w miejscu 1 i B w miejscu 2, potem je zamień, potem zamień z powrotem,
+   żeby miejsce nie udawało różnicy między płytkami.
+6. **Ustal próg przed pomiarem**, np. „różnica do 2 punktów procentowych w
+   odsetku odebranych ramek to brak różnicy”. Obok średniej podawaj rozrzut
+   między blokami albo dniami, a nie samą średnią.
 
 W [docs/BENCHMARKS_PL.md](docs/BENCHMARKS_PL.md) są pomiary zrobione w ten
 sposób.

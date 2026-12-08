@@ -457,3 +457,33 @@ What to do:
   more together than either alone;
 - when comparing two boards, put them on the same antenna in the same spot, one
   after the other. Otherwise you are comparing the spots.
+
+## 20. Suddenly almost every C1 frame fails CRC, on every meter at once
+
+Symptom: C1 reception was normal, and from one minute on every C1 frame fails
+the DLL CRC, for all meters together. `summary` shows `ok` = 0 with
+`crc_failed` equal to the C1 count, and the hint is `C1_INTERFERENCE_OR_RX`:
+the frames are heard at a decent RSSI and are still all corrupt.
+
+Seen in a user's logs (CC1101, C1 only, a few meters): about 8 frames a minute
+decoded until one minute, then 0 of 7-11 a minute, all CRC failures, with no
+restart of the board. Without the diagnostics this looked like a problem with
+the meters or the add-on; the summary showed at once that it happened on the
+board and in the radio path.
+
+What the code rules out:
+
+- not one meter: all meters fail together;
+- not a weak signal: that would be `C1_WEAK_SIGNAL` (drop RSSI ≤ −95 dBm);
+- not the add-on: frames are lost on the board, before MQTT.
+
+What to do:
+
+- check what changed near the board at that minute: a new device, a charger, a
+  PC, an LED driver, another 868 MHz transmitter;
+- if you have a second receiver, see whether it lost C1 at the same minute: then
+  it is the ether, otherwise this board or its surroundings;
+- check `rx_path.irq_start`: `c1a`/`c1b` still counting means C1 is heard and
+  lost later, not missing;
+- if reception comes back only after a restart of the board, open an issue with
+  the log from a few minutes before and after.

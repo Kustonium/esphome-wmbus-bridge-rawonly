@@ -27,9 +27,11 @@ kosztowała przy małym buforze 320 ramek.
 | `repeater_node.h` | logika płytki: parowanie, bufor, dostarczanie |
 | `bridge_esp32c3.yaml` | MOST, dowolny ESP32 / S3 / C3 w sieci domowej, bez radia |
 | `repeater_bridge.h` | logika mostu: przyjmowanie płytek, publikacja, potwierdzenia |
+| `espnow_tx_lock.cpp` | obejście w moście: każde wysłanie ESP-NOW pod blokadą sterownika Wi-Fi (z flagą `-Wl,--wrap=esp_now_send` w YAML mostu) |
 
 YAML płytki, `repeater_node_common.yaml` i `repeater_node.h` skopiuj do jednego
-folderu w ESPHome; tak samo YAML mostu z `repeater_bridge.h`.
+folderu w ESPHome; tak samo YAML mostu z `repeater_bridge.h` i
+`espnow_tx_lock.cpp`.
 
 W `secrets.yaml`, poza zwykłymi wpisami:
 
