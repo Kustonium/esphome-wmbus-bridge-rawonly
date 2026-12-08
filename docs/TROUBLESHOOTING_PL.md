@@ -455,3 +455,33 @@ Co robić:
   miejscach usłyszą razem więcej niż każdy osobno;
 - porównując dwie płytki, podłączaj je po kolei do tej samej anteny w tym samym
   miejscu. Inaczej porównujesz miejsca.
+
+## 20. Nagle prawie każda ramka C1 ma błąd CRC, na wszystkich licznikach naraz
+
+Objaw: odbiór C1 był normalny, a od jednej minuty każda ramka C1 pada na CRC
+DLL, dla wszystkich liczników jednocześnie. `summary` pokazuje `ok` = 0 i
+`crc_failed` równe liczbie ramek C1, a podpowiedź to `C1_INTERFERENCE_OR_RX`:
+ramki słychać przy przyzwoitym RSSI, a i tak wszystkie są uszkodzone.
+
+Widziane w logach użytkownika (CC1101, tylko C1, kilka liczników): do pewnej
+minuty ok. 8 zdekodowanych ramek na minutę, potem 0 z 7-11 na minutę, same
+błędy CRC, bez restartu płytki. Bez diagnostyki wyglądało to na problem
+liczników albo dodatku; podsumowanie od razu pokazało, że stało się to na
+płytce, w torze radiowym.
+
+Co wyklucza kod:
+
+- nie jeden licznik: padają wszystkie naraz;
+- nie słaby sygnał: to byłby `C1_WEAK_SIGNAL` (RSSI dropów ≤ −95 dBm);
+- nie dodatek: ramki giną na płytce, przed MQTT.
+
+Co zrobić:
+
+- sprawdź, co zmieniło się przy płytce w tej minucie: nowe urządzenie,
+  ładowarka, komputer, sterownik LED, inny nadajnik 868 MHz;
+- jeśli masz drugi odbiornik, zobacz, czy on też stracił C1 w tej samej minucie:
+  wtedy to eter, w przeciwnym razie ta płytka albo jej otoczenie;
+- sprawdź `rx_path.irq_start`: jeśli `c1a`/`c1b` dalej rosną, C1 jest słyszane
+  i gubione dalej, a nie nieobecne;
+- jeśli odbiór wraca dopiero po restarcie płytki, otwórz zgłoszenie z logiem z
+  kilku minut przed i po.

@@ -2,6 +2,36 @@
 
 [Polska wersja](RELEASE_NOTES_PL.md)
 
+## Docs: every diagnostic hint code explained
+
+- **[DIAGNOSTIC.md](https://github.com/Kustonium/esphome-wmbus-bridge-rawonly/blob/main/docs/DIAGNOSTIC.md#hint_code-what-the-board-thinks-is-wrong): a table of all 21 `hint_code` values** the board can put in `summary` and in the `DIAG hint:` log line, in the order the firmware checks them: the condition and thresholds taken from the code, what it usually means, what to do, and on which chip and mode it can appear. Until now only `NO_DATA`, `RX_NO_MATCH`, `SIGNAL_TOO_STRONG` and `RX_READ_FAILURES` were described.
+- **[DIAGNOSTICS_QUICK_REFERENCE.md](https://github.com/Kustonium/esphome-wmbus-bridge-rawonly/blob/main/docs/DIAGNOSTICS_QUICK_REFERENCE.md):** the same codes, one line each.
+- **[TROUBLESHOOTING.md](https://github.com/Kustonium/esphome-wmbus-bridge-rawonly/blob/main/docs/TROUBLESHOOTING.md#20-suddenly-almost-every-c1-frame-fails-crc-on-every-meter-at-once), new scenario 20:** suddenly every C1 frame fails CRC on all meters at once (`C1_INTERFERENCE_OR_RX`).
+- **[CONTRIBUTING.md](https://github.com/Kustonium/esphome-wmbus-bridge-rawonly/blob/main/CONTRIBUTING.md#changing-how-the-radio-receives):** two more rules for measuring a receive change: swap boards or antennas in A-B-B-A blocks, and fix the threshold for "no difference" before measuring.
+
+No code change.
+
+---
+
+## Diagnostics: suggestions name the right chip
+
+- **CC1101 and LR1121:** every `suggestion` event (`wmbus/<topic_name>/diag/suggestion`) carried `"chip":"SX1262"` on these boards, because the label was "SX1276" or else "SX1262". It now comes from the driver: `CC1101`, `LR1121`, `SX1262` or `SX1276`.
+- **`SX1262_SYMBOL_ERRORS` text no longer names the SX1262.** The advice to use `cpu_frequency: 160MHz` also reaches CC1101 and LR1121 boards, and 160 MHz is the setting in every example. The code name stays the same.
+
+---
+
+## ESP-NOW bridge example: Wi-Fi no longer stalls under traffic
+
+- **Bridge in [https://github.com/Kustonium/esphome-wmbus-bridge-rawonly/tree/main/examples/repeater-espnow](https://github.com/Kustonium/esphome-wmbus-bridge-rawonly/tree/main/examples/repeater-espnow): new `espnow_tx_lock.cpp` and a build flag in `bridge_esp32c3.yaml`.** Under repeater traffic the bridge's Wi-Fi data path could stop (no ping, no MQTT) while ESP-NOW reception went on; it came back only after a restart about 5 minutes later, and the node's buffer held the frames meanwhile (bench: C3 about 11 times a day, S3 3 times in 2 hours). The cause matches an open ESP-IDF issue ([esp-idf#19405](https://github.com/espressif/esp-idf/issues/19405)): an ESP-NOW send can race the Wi-Fi driver's TX queue. The workaround from that issue holds the Wi-Fi driver's lock around each ESP-NOW send. Bench: S3 49 h and C3 25 h under the same traffic, no stall. The flag uses the new `esphome: build_flags:` (`platformio_options: build_flags` goes away in ESPHome 2026.12.0). **Flash only the bridge**: copy `espnow_tx_lock.cpp` next to its YAML and add the `build_flags:` and `includes:` lines; the node is unchanged.
+
+---
+
+## ESP-NOW bridge example: the optional diagnostics ring is published from interval:
+
+- **`stall_ring.h` in [examples/repeater-espnow](https://github.com/Kustonium/esphome-wmbus-bridge-rawonly/tree/main/examples/repeater-espnow):** the optional block in `bridge_esp32c3.yaml` published the ring from `mqtt: on_connect`, and on the test bridge that publish never reached the broker. It now runs from the 1 s `interval:` once, 10 s after each MQTT connect; three marked places instead of four. Only bridges that enabled the ring need the new block and a flash.
+
+---
+
 ## SX1262, SX1276, CC1101: no SPI access from the main loop after boot
 
 - **Restart ~10 s after boot, mostly under heavy traffic (SX1262, SX1276, CC1101).** The boot register report was read over SPI from the main loop about 10 s after start, while the receive task could be reading a frame from the same device. Two tasks on one SPI device ended in `assert failed: spi_device_release_bus` and a restart. The registers are now read at the end of the driver's `setup()`, before the receive task starts, and only printed later. The log lines are the same. LR1121 already worked this way. Reported and analysed by **[@andy80000](https://github.com/andy80000)** ([issue #48](https://github.com/Kustonium/esphome-wmbus-bridge-rawonly/issues/48)).

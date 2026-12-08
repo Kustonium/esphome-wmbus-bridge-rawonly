@@ -15,14 +15,16 @@
 //
 // Use: add the file to esphome: includes: (next to repeater_bridge.h - the bridge
 // then picks it up by itself via __has_include), call setup() from on_boot, tick()
-// every 1 s from interval:, publish json() on MQTT connect (see bridge_esp32c3.yaml).
+// every 1 s from interval:, publish json() once after each MQTT connect, from the same
+// interval (see bridge_esp32c3.yaml; a publish from mqtt: on_connect did not reach
+// the broker on the test bridge).
 // Without this file in the build the bridge is unchanged (the hooks compile to nothing).
 //
 // Threads: the counters are bumped from whichever task runs on_packet / the MQTT
 // code / the ESP-NOW send callback, tick() runs in the main loop. Counters use
 // __atomic builtins (relaxed); a slot switch racing an increment can move one
 // count to the neighbouring slot, nothing worse. No allocation, no logging on
-// the hot path; json() allocates, but only runs on MQTT connect.
+// the hot path; json() allocates, but only runs once per MQTT connect.
 #pragma once
 
 #include <cinttypes>

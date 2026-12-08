@@ -68,6 +68,15 @@ measure it like this:
    and the other missed.
 4. **One change at a time**, and compare the same kind of day (working day with
    working day).
+5. **Swap places in blocks (A-B-B-A).** Two boards or antennas side by side do
+   not hear the same: a few centimetres change which meters come through (see
+   [TROUBLESHOOTING scenario 19](docs/TROUBLESHOOTING.md#19-a-weak-meter-comes-and-goes-or-one-board-hears-it-and-another-does-not)).
+   Run A in spot 1 and B in spot 2, then swap them, then swap back, so the spot
+   does not pass for a difference between the boards.
+6. **Decide the threshold before you measure**, for example "a difference of
+   2 percentage points or less in the share of frames received means no
+   difference". Report the spread between blocks or days next to the average,
+   not the average alone.
 
 [docs/BENCHMARKS.md](docs/BENCHMARKS.md) shows measurements done this way.
 

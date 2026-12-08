@@ -137,6 +137,54 @@ For SX1262, CC1101 and LR1121:
 
 SX1276 may report `normal`, `aggressive`, `adaptive_active` or `adaptive_passive`.
 
+## `hint_code`: what the board thinks is wrong
+
+Every `summary` (and `summary_15min`, `summary_60min`) carries one `hint_code`
+with `hint_en`/`hint_pl`. The same code goes to the log as `DIAG hint:`. It is
+computed from that summary's window only (60 s for `summary`), so one window
+with a few bad frames can show a code that the next window does not.
+
+The rows below are checked **from the top, and the first match wins**. Two
+front-end checks run last and **replace** whatever the list chose. Thresholds
+are taken from `components/wmbus_radio/diagnostics.cpp`.
+
+Terms: `total` = frames that reached parsing, `ok` = decoded, `drop_pct` =
+`dropped / total`. "Drop RSSI" and "OK RSSI" are the average RSSI of dropped and
+of decoded frames in the window; the `C1_`, `S1_`, `T1_` rows use the averages
+of that mode only.
+
+| `hint_code` | when (from code) | what it usually means | what to do | where |
+|---|---|---|---|---|
+| `NO_DATA` | `total` = 0 and `irq_fired` = 0 | the receiver never triggered | check antenna, frequency, wiring | any chip, any mode |
+| `RX_NO_MATCH` | `total` = 0, `irq_fired` > 0 | something transmits, nothing passes the filter | check `listen_mode`, `min_preamble_bits`, the meter's mode | any |
+| `C1_WEAK_SIGNAL` | C1 frames, none decoded, all failed DLL CRC; C1 drop RSSI ≤ −95 dBm | C1 too weak | better antenna or placement | `c1`, `both` |
+| `C1_INTERFERENCE_OR_RX` | as above, but C1 drop RSSI > −95 dBm | C1 heard well enough and still all corrupt: interference or receiver settings | look for a new 868 MHz source near the board, compare with a second receiver ([scenario 20](TROUBLESHOOTING.md#20-suddenly-almost-every-c1-frame-fails-crc-on-every-meter-at-once)) | `c1`, `both` |
+| `C1_OVERLOAD_OR_MULTIPATH` | ≥ 3 C1 CRC failures and ≥ 5 % of C1 frames; C1 OK RSSI ≥ −65, C1 drop RSSI ≥ −80 | strong C1 still corrupt: overload or multipath | move the antenna 0.5–2 m, turn it, attenuate, remove an amplifier | `c1`, `both` |
+| `S1_WEAK_SIGNAL` | S1 frames, none decoded, all failed CRC; S1 drop RSSI ≤ −95 dBm | S1 too weak | better antenna or placement | `s1` |
+| `S1_INTERFERENCE_OR_RX` | as above, S1 drop RSSI > −95 dBm | interference or receiver settings | as for `C1_INTERFERENCE_OR_RX` | `s1` |
+| `S1_MANCHESTER_ERRORS` | ≥ 20 % of S1 frames dropped at the Manchester stage | collisions, interference, or not locked to the 32.768 kbps S-mode timing | see [scenario 10](TROUBLESHOOTING.md#10-s1-mode-receives-nothing) | `s1` |
+| `S1_OVERLOAD_OR_MULTIPATH` | any S1 CRC failure; S1 OK RSSI ≥ −65, S1 drop RSSI ≥ −80 | strong S1 still corrupt | move or turn the antenna, attenuate | `s1` |
+| `T1_OVERLOAD_OR_MULTIPATH` | any T1 CRC failure; T1 OK RSSI ≥ −65, T1 drop RSSI ≥ −80 | strong T1 still corrupt | move or turn the antenna, attenuate, remove an amplifier | `t1`, `both` |
+| `SX1276_BUSY_ETHER` | SX1276; `drop_pct` ≥ 40, drop RSSI ≤ −90, OK RSSI ≥ −82, gap ≥ 10 dB; and `false_start_like` ≥ 40 or `raw_drain_attempted` ≥ 20 or a FIFO overrun | dense ether: many distant or overlapping meters, not a bad antenna | see [scenario 8](TROUBLESHOOTING.md#8-which-sx1276_busy_ether_mode-should-i-use) | SX1276 |
+| `BUSY_ETHER_WEAK_TRASH` | `drop_pct` ≥ 40, drop RSSI ≤ −90, OK RSSI ≥ −82, gap ≥ 10 dB | as above, other chips: the drops are distant neighbours | usually nothing; check that your own meters are decoded | any chip |
+| `WEAK_SIGNAL` | `drop_pct` ≥ 60, drop RSSI ≤ −92, and nothing decoded or OK RSSI ≤ −86 | everything is weak | better antenna or placement | any |
+| `T1_SYMBOL_ERRORS` | ≥ 200 T1 symbols and ≥ 5 % invalid 3-of-6 | collisions, interference, bit errors | check RF noise sources, compare with a second receiver | `t1`, `both` |
+| `T1_BITFLIPS` | T1 CRC failures ≥ 10 % of T1 frames, invalid symbols < 2 % | frames decode but single bits are wrong | look for intermittent interference near the board | `t1`, `both` |
+| `SX1276_RX_NOISY` | SX1276; `drop_pct` ≥ 20, and `preamble_read_failed` ≥ 20 or `payload_size_unknown` ≥ 10 | many false or unreadable starts | see [scenario 4](TROUBLESHOOTING.md#4-many-false_start_like-probe_start_aborted-or-preamble_read_failed) | SX1276 |
+| `GOOD` | something decoded, `drop_pct` ≤ 10 | stable link | nothing | any |
+| `ALL_DROPPED` | frames reached parsing, none decoded, no row above matched | wrong `listen_mode`, or too weak, or colliding | check `listen_mode` against what the meters send | any |
+| `OK` | none of the above | no known pattern | read the counters ([scenario 1](TROUBLESHOOTING.md#1-summary-looks-good-but-the-meter-is-still-missing-packets)) | any |
+
+Checked last; when one matches, it replaces the code above:
+
+| `hint_code` | when (from code) | what it usually means | what to do | where |
+|---|---|---|---|---|
+| `SIGNAL_TOO_STRONG` | the strongest frame in the window arrived above −20 dBm (has priority) | the front end saturates; frames of this and other meters get lost | move the board a few metres away, aim for about −30 to −60 dBm; the hint names the meter | any; boards with an LNA (Heltec V4) read about 10 dB high |
+| `RX_READ_FAILURES` | failed reads ≥ 5 and more than decoded frames; failed reads = `payload_read_failed` + `irq_start.no_data` (the latter not counted on the SX1276) | frames start but are never read to the end: interference near the board or a transmitter too close | look for power supplies, chargers, PCs, LED drivers near the board; with `long_gfsk_packets: true` compare with `false` | any |
+
+`drop_pct` alone can mislead (see `irq_fired` below), so a code is a pointer to
+the counters, not a verdict.
+
 ## `meter_snapshot`
 
 Main topic:
@@ -206,7 +254,8 @@ Measured across five boards in one window: the board with the worst conversion
 lowest `drop_pct` (8%) delivered half of what the board with the highest (21%)
 did. **Read `irq_fired` next to `dropped`, never `drop_pct` alone.**
 
-It also splits the "no frames" hint in two:
+It also splits the "no frames" hint in two (all codes:
+[`hint_code`](#hint_code-what-the-board-thinks-is-wrong)):
 
 | hint | meaning |
 |---|---|

@@ -27,9 +27,11 @@ outage cost 320 frames with the small one.
 | `repeater_node.h` | node logic: pairing, buffer, delivery |
 | `bridge_esp32c3.yaml` | the BRIDGE, any ESP32 / S3 / C3 on the home network, no radio needed |
 | `repeater_bridge.h` | bridge logic: accepting nodes, publishing, confirmations |
+| `espnow_tx_lock.cpp` | bridge workaround: each ESP-NOW send under the Wi-Fi driver's lock (with the `-Wl,--wrap=esp_now_send` build flag in the bridge YAML) |
 
 Copy the node YAML, `repeater_node_common.yaml` and `repeater_node.h` into one
-folder in ESPHome; the bridge YAML with `repeater_bridge.h` likewise.
+folder in ESPHome; the bridge YAML with `repeater_bridge.h` and
+`espnow_tx_lock.cpp` likewise.
 
 `secrets.yaml` needs, on top of the usual entries:
 
