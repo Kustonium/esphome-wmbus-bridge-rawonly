@@ -48,6 +48,14 @@ jobs:
       - name: Documented defaults match the schema
         run: python tests/ci/check_example_defaults.py
 
+      # examples/manifest.json is what the Home Assistant add-on builds board
+      # YAML from (options, defaults, allowed values, board presets). It is
+      # generated from the schema and the *_clean.yaml examples; this fails when
+      # one of them changed and the file was not regenerated, so the add-on can
+      # never offer an option set that differs from the tagged component.
+      - name: YAML-generator manifest is up to date
+        run: python tests/ci/export_manifest.py --check
+
       - name: Build host parser tests
         run: |
           mkdir -p build
@@ -96,6 +104,11 @@ jobs:
             config: examples/SX1262/Heltec V4-R8/SX1262_Heltec_V4R8_clean.yaml
           - name: SX1276 / esp32 (dual-core)
             config: examples/SX1276/HeltecV2/SX1276_Heltec_V2_clean.yaml
+          # LilyGO T3 V3.0 TCXO: the only config that sets tcxo_pin. It shipped
+          # from 2026-05-16 with cs_pin GPIO7, a flash pin ESPHome rejects on
+          # this ESP32-PICO-D4 board; nothing compiled it, so nothing noticed.
+          - name: SX1276 / esp32 LilyGO T3 V3.0 TCXO (tcxo_pin)
+            config: examples/SX1276/LilygoT3V3TCXO/SX1276_Lilygo_T3_V3_TCXO_clean.yaml
           # Wio-SX1262 on XIAO: the only board that needs rf_sw_pin, so this is
           # also the only entry that compiles that option.
           - name: SX1262 / XIAO esp32-s3 (Wio-SX1262, rf_sw_pin)

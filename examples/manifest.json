@@ -1,0 +1,699 @@
+{
+  "format": 1,
+  "component": "wmbus_radio",
+  "source": "github://Kustonium/esphome-wmbus-bridge-rawonly",
+  "generated_by": "tests/ci/export_manifest.py",
+  "options": [
+    {
+      "name": "radio_type",
+      "required": true,
+      "type": "choice",
+      "choices": [
+        "CC1101",
+        "LR1121",
+        "SX1262",
+        "SX1276"
+      ]
+    },
+    {
+      "name": "busy_pin",
+      "required": false,
+      "type": "pin"
+    },
+    {
+      "name": "gdo0_pin",
+      "required": false,
+      "type": "pin"
+    },
+    {
+      "name": "gdo2_pin",
+      "required": false,
+      "type": "pin"
+    },
+    {
+      "name": "cc1101_allow_experimental",
+      "required": false,
+      "default": false,
+      "type": "boolean"
+    },
+    {
+      "name": "cc1101_sync_15_16",
+      "required": false,
+      "default": false,
+      "type": "boolean"
+    },
+    {
+      "name": "cc1101_carrier_sense",
+      "required": false,
+      "default": true,
+      "type": "boolean"
+    },
+    {
+      "name": "cc1101_rx_bandwidth",
+      "required": false,
+      "default": "232khz",
+      "type": "choice",
+      "choices": [
+        "325khz",
+        "270khz",
+        "232khz"
+      ]
+    },
+    {
+      "name": "cc1101_rx_state_wait",
+      "required": false,
+      "default": false,
+      "type": "boolean"
+    },
+    {
+      "name": "cc1101_idle_rx_refresh",
+      "required": false,
+      "default": false,
+      "type": "boolean"
+    },
+    {
+      "name": "spi_data_rate",
+      "required": false,
+      "type": "other"
+    },
+    {
+      "name": "allow_untested_framework",
+      "required": false,
+      "default": false,
+      "type": "boolean"
+    },
+    {
+      "name": "frequency",
+      "required": false,
+      "type": "float",
+      "min": 300.0,
+      "max": 928.0
+    },
+    {
+      "name": "listen_mode",
+      "required": false,
+      "default": "both",
+      "type": "choice",
+      "choices": [
+        "t1",
+        "c1",
+        "s1",
+        "both"
+      ]
+    },
+    {
+      "name": "listen_mode_filter_after_parse",
+      "required": false,
+      "default": false,
+      "type": "boolean"
+    },
+    {
+      "name": "use_noise_floor_threshold",
+      "required": false,
+      "default": false,
+      "type": "boolean"
+    },
+    {
+      "name": "noise_floor_margin_db",
+      "required": false,
+      "default": 6,
+      "type": "integer",
+      "min": 0,
+      "max": 30
+    },
+    {
+      "name": "receiver_task_stack_size",
+      "required": false,
+      "default": 3072,
+      "type": "integer",
+      "min": 2048,
+      "max": 16384
+    },
+    {
+      "name": "dio2_rf_switch",
+      "required": false,
+      "default": true,
+      "type": "boolean"
+    },
+    {
+      "name": "rf_switch",
+      "required": false,
+      "type": "boolean"
+    },
+    {
+      "name": "has_tcxo",
+      "required": false,
+      "default": false,
+      "type": "boolean"
+    },
+    {
+      "name": "rx_gain",
+      "required": false,
+      "default": "boosted",
+      "type": "choice",
+      "choices": [
+        "boosted",
+        "power_saving"
+      ]
+    },
+    {
+      "name": "long_gfsk_packets",
+      "required": false,
+      "default": false,
+      "type": "boolean"
+    },
+    {
+      "name": "tcxo_pin",
+      "required": false,
+      "type": "pin"
+    },
+    {
+      "name": "min_preamble_bits",
+      "required": false,
+      "default": 16,
+      "type": "choice",
+      "choices": [
+        0,
+        8,
+        16,
+        24,
+        32
+      ]
+    },
+    {
+      "name": "lr1121_allow_experimental",
+      "required": false,
+      "default": false,
+      "type": "boolean"
+    },
+    {
+      "name": "tcxo_voltage",
+      "required": false,
+      "default": "3.0v",
+      "type": "choice",
+      "choices": [
+        "1.6v",
+        "1.7v",
+        "1.8v",
+        "2.2v",
+        "2.4v",
+        "2.7v",
+        "3.0v",
+        "3.3v"
+      ]
+    },
+    {
+      "name": "tcxo_startup_ticks",
+      "required": false,
+      "default": 3000,
+      "type": "integer",
+      "min": 1,
+      "max": 16777215
+    },
+    {
+      "name": "rx_bandwidth",
+      "required": false,
+      "default": "234300",
+      "type": "choice",
+      "choices": [
+        "234300",
+        "312000",
+        "373600",
+        "467000"
+      ]
+    },
+    {
+      "name": "payload_length",
+      "required": false,
+      "default": 255,
+      "type": "integer",
+      "min": 16,
+      "max": 255
+    },
+    {
+      "name": "rx_boosted",
+      "required": false,
+      "default": true,
+      "type": "boolean"
+    },
+    {
+      "name": "lr1121_verify_buffer",
+      "required": false,
+      "default": false,
+      "type": "boolean"
+    },
+    {
+      "name": "lr1121_expected_len_override",
+      "required": false,
+      "default": 0,
+      "type": "integer",
+      "min": 0,
+      "max": 4095
+    },
+    {
+      "name": "lr1121_sync_probe",
+      "required": false,
+      "default": false,
+      "type": "boolean"
+    },
+    {
+      "name": "lr1121_drain",
+      "required": false,
+      "default": false,
+      "type": "boolean"
+    },
+    {
+      "name": "lr1121_auto_length",
+      "required": false,
+      "default": false,
+      "type": "boolean"
+    },
+    {
+      "name": "bitrate",
+      "required": false,
+      "default": 100000,
+      "type": "integer",
+      "min": 600,
+      "max": 300000
+    },
+    {
+      "name": "deviation",
+      "required": false,
+      "default": 50000,
+      "type": "integer",
+      "min": 1000,
+      "max": 200000
+    },
+    {
+      "name": "fem_ctrl_pin",
+      "required": false,
+      "type": "pin"
+    },
+    {
+      "name": "fem_en_pin",
+      "required": false,
+      "type": "pin"
+    },
+    {
+      "name": "fem_pa_pin",
+      "required": false,
+      "type": "pin"
+    },
+    {
+      "name": "rf_sw_pin",
+      "required": false,
+      "type": "pin"
+    },
+    {
+      "name": "on_frame",
+      "required": false,
+      "type": "other"
+    },
+    {
+      "name": "topic_name",
+      "required": false,
+      "type": "other"
+    },
+    {
+      "name": "telegram_topic",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "name": "target_meter_id",
+      "required": false,
+      "default": "",
+      "type": "string"
+    },
+    {
+      "name": "target_topic",
+      "required": false,
+      "default": "",
+      "type": "string"
+    },
+    {
+      "name": "target_log",
+      "required": false,
+      "default": true,
+      "type": "boolean"
+    },
+    {
+      "name": "publish_radio_raw",
+      "required": false,
+      "default": false,
+      "type": "boolean"
+    },
+    {
+      "name": "publish_rssi",
+      "required": false,
+      "default": false,
+      "type": "boolean"
+    },
+    {
+      "name": "repeater",
+      "required": false,
+      "default": false,
+      "type": "boolean"
+    },
+    {
+      "name": "forward_meters",
+      "required": false,
+      "default": [],
+      "type": "other"
+    },
+    {
+      "name": "telegram_qos",
+      "required": false,
+      "default": 0,
+      "type": "integer",
+      "min": 0,
+      "max": 2
+    },
+    {
+      "name": "rssi_qos",
+      "required": false,
+      "default": 0,
+      "type": "integer",
+      "min": 0,
+      "max": 2
+    },
+    {
+      "name": "health_qos",
+      "required": false,
+      "default": 0,
+      "type": "integer",
+      "min": 0,
+      "max": 2
+    },
+    {
+      "name": "diagnostic_qos",
+      "required": false,
+      "default": 0,
+      "type": "integer",
+      "min": 0,
+      "max": 2
+    },
+    {
+      "name": "rx_qos",
+      "required": false,
+      "default": 1,
+      "type": "integer",
+      "min": 0,
+      "max": 2
+    },
+    {
+      "name": "mqtt_buffer_size",
+      "required": false,
+      "default": 0,
+      "type": "other"
+    },
+    {
+      "name": "buffer_priority",
+      "required": false,
+      "default": {},
+      "type": "other"
+    },
+    {
+      "name": "log_language",
+      "required": false,
+      "default": "en",
+      "type": "choice",
+      "choices": [
+        "en",
+        "pl"
+      ]
+    },
+    {
+      "name": "diagnostic_mode",
+      "required": false,
+      "default": "off",
+      "type": "choice",
+      "choices": [
+        "off",
+        "low",
+        "normal",
+        "debug",
+        "dev",
+        "medium",
+        "full",
+        "raw"
+      ]
+    },
+    {
+      "name": "diagnostic_topic",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "name": "diagnostic_verbose",
+      "required": false,
+      "type": "boolean"
+    },
+    {
+      "name": "diagnostic_publish_raw",
+      "required": false,
+      "type": "boolean"
+    },
+    {
+      "name": "diagnostic_publish_summary",
+      "required": false,
+      "type": "boolean"
+    },
+    {
+      "name": "diagnostic_publish_drop_events",
+      "required": false,
+      "type": "boolean"
+    },
+    {
+      "name": "diagnostic_publish_rx_path_events",
+      "required": false,
+      "type": "boolean"
+    },
+    {
+      "name": "diagnostic_events_highlight_only",
+      "required": false,
+      "type": "boolean"
+    },
+    {
+      "name": "diagnostic_publish_highlight_only",
+      "required": false,
+      "type": "boolean"
+    },
+    {
+      "name": "diagnostic_meter_stats",
+      "required": false,
+      "type": "choice",
+      "choices": [
+        "off",
+        "highlighted",
+        "all"
+      ]
+    },
+    {
+      "name": "diagnostic_publish_suggestion",
+      "required": false,
+      "type": "boolean"
+    },
+    {
+      "name": "diagnostic_summary_interval",
+      "required": false,
+      "default": "60s",
+      "type": "time_period"
+    },
+    {
+      "name": "diagnostic_publish_summary_15min",
+      "required": false,
+      "type": "boolean"
+    },
+    {
+      "name": "diagnostic_publish_summary_60min",
+      "required": false,
+      "type": "boolean"
+    },
+    {
+      "name": "diagnostic_publish_summary_highlight_meters",
+      "required": false,
+      "type": "boolean"
+    },
+    {
+      "name": "sx1276_busy_ether_mode",
+      "required": false,
+      "default": "normal",
+      "type": "choice",
+      "choices": [
+        "normal",
+        "aggressive",
+        "adaptive"
+      ]
+    },
+    {
+      "name": "sx1276_preamble_tolerance",
+      "required": false,
+      "default": 10,
+      "type": "integer",
+      "min": 0,
+      "max": 31
+    },
+    {
+      "name": "sx1262_rx_bandwidth",
+      "required": false,
+      "default": "234khz",
+      "type": "choice",
+      "choices": [
+        "312khz",
+        "234khz",
+        "156khz"
+      ]
+    },
+    {
+      "name": "sx1262_tcxo_startup_ms",
+      "required": false,
+      "default": 1,
+      "type": "integer",
+      "min": 1,
+      "max": 20
+    },
+    {
+      "name": "sx1262_stream_poll_ms",
+      "required": false,
+      "default": 15,
+      "type": "integer",
+      "min": 0,
+      "max": 15
+    },
+    {
+      "name": "sx1262_stream_quiet_ms",
+      "required": false,
+      "default": 0,
+      "type": "integer",
+      "min": 0,
+      "max": 12
+    },
+    {
+      "name": "sx1262_force_long_stream",
+      "required": false,
+      "default": false,
+      "type": "boolean"
+    },
+    {
+      "name": "sx1262_regulator",
+      "required": false,
+      "default": "ldo",
+      "type": "choice",
+      "choices": [
+        "ldo",
+        "dcdc"
+      ]
+    },
+    {
+      "name": "highlight_meters",
+      "required": false,
+      "default": [],
+      "type": "list"
+    },
+    {
+      "name": "highlight_ansi",
+      "required": false,
+      "default": false,
+      "type": "boolean"
+    },
+    {
+      "name": "highlight_tag",
+      "required": false,
+      "default": "wmbus_user",
+      "type": "string"
+    },
+    {
+      "name": "highlight_prefix",
+      "required": false,
+      "default": "★ ",
+      "type": "string"
+    },
+    {
+      "name": "clear_device_errors_on_boot",
+      "required": false,
+      "default": false,
+      "type": "boolean"
+    },
+    {
+      "name": "publish_dev_err_after_clear",
+      "required": false,
+      "default": false,
+      "type": "boolean"
+    }
+  ],
+  "presets": [
+    {
+      "id": "cc1101",
+      "path": "examples/CC1101/CC1101_clean.yaml",
+      "radio_type": "CC1101",
+      "board": "esp32-c3-devkitm-1",
+      "variant": "esp32c3",
+      "yaml": "substitutions:\n  devicename: esphome-wmbus-cc1101\n  friendly_name: \"wMBus Bridge CC1101\"\n\nesphome:\n  name: ${devicename}\n  friendly_name: ${friendly_name}\n  min_version: 2026.1.3\n  name_add_mac_suffix: false\n\nesp32:\n  board: esp32-c3-devkitm-1\n  variant: esp32c3\n  framework:\n    type: esp-idf\n\nexternal_components:\n  - source: github://Kustonium/esphome-wmbus-bridge-rawonly@main\n    components: [wmbus_radio]\n    refresh: 0s\n\nlogger:\n  level: info\n  logs:\n    mqtt: warn\n    component: warn\n\nwifi:\n  ssid: !secret wifi_ssid\n  password: !secret wifi_password\n  power_save_mode: none\n  fast_connect: true\n\nmqtt:\n  broker: !secret mqtt_broker\n  username: !secret mqtt_user\n  password: !secret mqtt_password\n  # EN: plain MQTT on 1883; don't enable TLS unless your broker has a valid cert\n  #     (a wrong/unknown cert blocks the ESP from connecting).\n  # PL: zwykłe MQTT na 1883; nie włączaj TLS bez pewności co do certu brokera\n  #     (zły/nieznany cert blokuje połączenie ESP).\n  port: 1883\n  # EN: no skip_cert_cn_check here: since ESPHome 2026.11 it switches TLS on.\n  # PL: bez skip_cert_cn_check: od ESPHome 2026.11 ta opcja włącza TLS.\n\napi:\n  # A standalone MQTT receiver must not reboot because no Native API client is\n  # connected. ESPHome's default is reboot_timeout: 15min, which restarted these\n  # boards every 15 minutes (measured 2026-08-20/21: 51 distinct boot_id per\n  # board in one night, median 900 s apart). 0s disables that watchdog only -\n  # Native API and time: platform: homeassistant keep working.\n  reboot_timeout: 0s\nota:\n  - platform: esphome\nmdns:\n  disabled: false\n# Reception timestamp: SNTP first, HA time as a fallback. If only\n# `homeassistant` is listed and HA API is not connected, the clock\n# never gets set and /rx frames go out without `received_at` - the\n# add-on then reports \"no timestamp\" indefinitely. SNTP works from\n# WiFi alone, so it recovers frames even before HA sees the board.\ntime:\n  - platform: sntp\n    id: sntp_time\n    servers:\n      - pl.pool.ntp.org\n      - 0.pool.ntp.org\n  - platform: homeassistant\n    id: ha_time\n\nspi:\n  clk_pin: GPIO5\n  mosi_pin: GPIO6\n  miso_pin: GPIO7\n\nwmbus_radio:\n  radio_type: CC1101\n  cc1101_allow_experimental: true\n\n  frequency: 868.950\n  cs_pin: GPIO4\n\n  gdo0_pin:\n    number: GPIO3\n    mode: input\n\n  gdo2_pin:\n    number: GPIO2\n    mode: input\n\n  listen_mode: t1\n  listen_mode_filter_after_parse: false\n\n  topic_name: \"cc1101\"\n  diagnostic_mode: normal\n  diagnostic_summary_interval: 60s\n"
+    },
+    {
+      "id": "lr1121_waveshare_hf",
+      "path": "examples/LR1121/Waveshare ESP32-S3-LR1121-HF/LR1121_Waveshare_HF_clean.yaml",
+      "radio_type": "LR1121",
+      "board": null,
+      "variant": "esp32s3",
+      "yaml": "# SPDX-License-Identifier: GPL-3.0-or-later\n#\n# Waveshare ESP32-S3-LR1121-HF (SKU 34011) - wM-Bus T1/C1 receiver.\n#\n# Receiving real meters as of 2026-08-19 (BMT + NES, T1). Read\n# LR1121_Waveshare_HF_commented.yaml first - especially the tcxo_voltage note\n# (HF_XOSC_START in the boot log is expected and harmless here) and the warning\n# about which antenna socket is the sub-GHz one.\n\nsubstitutions:\n  devicename: wmbus-lr1121\n  friendly_name: \"wMBus Bridge LR1121\"\n\nesphome:\n  name: ${devicename}\n  friendly_name: ${friendly_name}\n  min_version: 2026.1.3\n\nesp32:\n  variant: esp32s3\n  flash_size: 4MB\n  cpu_frequency: 160MHz\n  framework:\n    type: esp-idf\n\nexternal_components:\n  - source: github://Kustonium/esphome-wmbus-bridge-rawonly@main\n    components: [wmbus_radio]\n    refresh: 0s\n\nlogger:\n  # REQUIRED on this board. The USB-C goes straight to the ESP32-S3's native USB\n  # pins - there is no serial bridge chip. ESPHome's default logger UART is not\n  # wired to anything reachable here, so without this line the board is silent.\n  hardware_uart: USB_SERIAL_JTAG\n  level: info\n  logs:\n    mqtt: warn\n    component: warn\n\nwifi:\n  ssid: !secret wifi_ssid\n  password: !secret wifi_password\n  power_save_mode: none\n\nmqtt:\n  broker: !secret mqtt_broker\n  username: !secret mqtt_user\n  password: !secret mqtt_password\n  port: 1883\n  # EN: no skip_cert_cn_check here: since ESPHome 2026.11 it switches TLS on.\n  # PL: bez skip_cert_cn_check: od ESPHome 2026.11 ta opcja włącza TLS.\n\napi:\n  # A standalone MQTT receiver must not reboot because no Native API client is\n  # connected. ESPHome's default is reboot_timeout: 15min, which restarted these\n  # boards every 15 minutes (measured 2026-08-20/21: 51 distinct boot_id per\n  # board in one night, median 900 s apart). 0s disables that watchdog only -\n  # Native API and time: platform: homeassistant keep working.\n  reboot_timeout: 0s\nota:\n  - platform: esphome\n# Reception timestamp: SNTP first, HA time as a fallback. If only\n# `homeassistant` is listed and HA API is not connected, the clock\n# never gets set and /rx frames go out without `received_at` - the\n# add-on then reports \"no timestamp\" indefinitely. SNTP works from\n# WiFi alone, so it recovers frames even before HA sees the board.\ntime:\n  - platform: sntp\n    id: sntp_time\n    servers:\n      - pl.pool.ntp.org\n      - 0.pool.ntp.org\n  - platform: homeassistant\n    id: ha_time\n\nsensor:\n  - platform: uptime\n    name: \"Uptime\"\n  - platform: wifi_signal\n    name: \"WiFi RSSI\"\n    update_interval: 60s\n\ntext_sensor:\n  - platform: wifi_info\n    ip_address:\n      name: \"IP Address\"\n    ssid:\n      name: \"WiFi SSID\"\n\nspi:\n  clk_pin: GPIO40\n  miso_pin: GPIO46\n  mosi_pin: GPIO45\n\nwmbus_radio:\n  radio_type: LR1121\n  lr1121_allow_experimental: true\n  cs_pin: GPIO42\n  reset_pin: GPIO39\n  busy_pin: GPIO41\n  irq_pin:\n    number: GPIO38\n    mode: input\n  listen_mode: both\n  tcxo_voltage: \"3.0v\"\n  tcxo_startup_ticks: 3000\n  payload_length: 255\n  diagnostic_mode: normal\n"
+    },
+    {
+      "id": "sx1262_heltec_v3",
+      "path": "examples/SX1262/Heltec V3/SX1262_Heltec_V3_clean.yaml",
+      "radio_type": "SX1262",
+      "board": "esp32-s3-devkitc-1",
+      "variant": "esp32s3",
+      "yaml": "substitutions:\n  devicename: esphome-wmbus-heltec-v3\n  friendly_name: \"wMBus Bridge Heltec V3\"\n\nesphome:\n  name: ${devicename}\n  friendly_name: ${friendly_name}\n  min_version: 2026.1.3\n\nesp32:\n  board: esp32-s3-devkitc-1\n  variant: esp32s3\n  cpu_frequency: 160MHz\n  framework:\n    type: esp-idf\n\nexternal_components:\n  - source: github://Kustonium/esphome-wmbus-bridge-rawonly@main\n    components: [wmbus_radio]\n    refresh: 0s\n\nlogger:\n  level: info\n  logs:\n    mqtt: warn\n    component: warn\n\nwifi:\n  ssid: !secret wifi_ssid\n  password: !secret wifi_password\n  power_save_mode: none\n\nmqtt:\n  broker: !secret mqtt_broker\n  username: !secret mqtt_user\n  password: !secret mqtt_password\n  # EN: plain MQTT on 1883; don't enable TLS unless your broker has a valid cert\n  #     (a wrong/unknown cert blocks the ESP from connecting).\n  # PL: zwykłe MQTT na 1883; nie włączaj TLS bez pewności co do certu brokera\n  #     (zły/nieznany cert blokuje połączenie ESP).\n  port: 1883\n  # EN: no skip_cert_cn_check here: since ESPHome 2026.11 it switches TLS on.\n  # PL: bez skip_cert_cn_check: od ESPHome 2026.11 ta opcja włącza TLS.\n\napi:\n  # A standalone MQTT receiver must not reboot because no Native API client is\n  # connected. ESPHome's default is reboot_timeout: 15min, which restarted these\n  # boards every 15 minutes (measured 2026-08-20/21: 51 distinct boot_id per\n  # board in one night, median 900 s apart). 0s disables that watchdog only -\n  # Native API and time: platform: homeassistant keep working.\n  reboot_timeout: 0s\nota:\n  - platform: esphome\n\nswitch:\n  - platform: gpio\n    id: vext\n    pin: GPIO36\n    internal: true\n    inverted: true\n    restore_mode: ALWAYS_ON\n\nspi:\n  clk_pin: GPIO9\n  mosi_pin: GPIO10\n  miso_pin: GPIO11\n\n# Reception timestamp: SNTP first, HA time as a fallback. If only\n# `homeassistant` is listed and HA API is not connected, the clock\n# never gets set and /rx frames go out without `received_at` - the\n# add-on then reports \"no timestamp\" indefinitely. SNTP works from\n# WiFi alone, so it recovers frames even before HA sees the board.\ntime:\n  - platform: sntp\n    id: sntp_time\n    servers:\n      - pl.pool.ntp.org\n      - 0.pool.ntp.org\n  - platform: homeassistant\n    id: ha_time\n\nwmbus_radio:\n  radio_type: SX1262\n  cs_pin: GPIO8\n  reset_pin: GPIO12\n  busy_pin: GPIO13\n  irq_pin:\n    number: GPIO14\n    mode: input\n  has_tcxo: true\n  # A TCXO board sets XOSC_START_ERR on every power-up: the chip tries its own\n  # crystal before DIO3 is told to power the TCXO, and DIO3 is configured after\n  # reset. Clearing it once the reference is up is what the datasheet expects,\n  # and it is what makes the flag mean something - one that stays cleared was a\n  # boot artefact, one that comes back is a reference that really is not\n  # starting. Left off, the flag is always set and reports nothing.\n  clear_device_errors_on_boot: true\n  publish_dev_err_after_clear: true\n  dio2_rf_switch: false\n  rx_gain: boosted\n  # false is the right default. true switches the receive path to streaming and\n  # costs about 7 dB in weak signal - measured off/on/off on one board, with\n  # three untouched controls holding their RSSI percentile to the decibel.\n  # Turn it on only if a meter here actually sends more than about 150 decoded\n  # bytes: a three-phase electricity meter does, a water or heat meter does not.\n  # Check your longest decoded frame before enabling it prophylactically.\n  long_gfsk_packets: false\n  listen_mode: t1\n  listen_mode_filter_after_parse: false\n  diagnostic_mode: normal\n"
+    },
+    {
+      "id": "sx1262_heltec_v4",
+      "path": "examples/SX1262/Heltec V4/SX1262_Heltec_V4_clean.yaml",
+      "radio_type": "SX1262",
+      "board": null,
+      "variant": "esp32s3",
+      "yaml": "substitutions:\n  devicename: esphome-wmbus-heltec-v4\n  friendly_name: \"wMBus Bridge Heltec V4\"\n\nesphome:\n  name: ${devicename}\n  friendly_name: ${friendly_name}\n  min_version: 2026.1.3\n  name_add_mac_suffix: false\n\nesp32:\n  variant: esp32s3\n  flash_size: 16MB\n  cpu_frequency: 160MHz\n  framework:\n    type: esp-idf\n\npsram:\n  mode: quad\n\nexternal_components:\n  - source: github://Kustonium/esphome-wmbus-bridge-rawonly@main\n    components: [wmbus_radio]\n    refresh: 0s\n\nlogger:\n  level: info\n  logs:\n    mqtt: warn\n    component: warn\n\nwifi:\n  ssid: !secret wifi_ssid\n  password: !secret wifi_password\n  power_save_mode: none\n\nmqtt:\n  broker: !secret mqtt_broker\n  username: !secret mqtt_user\n  password: !secret mqtt_password\n  # EN: plain MQTT on 1883; don't enable TLS unless your broker has a valid cert\n  #     (a wrong/unknown cert blocks the ESP from connecting).\n  # PL: zwykłe MQTT na 1883; nie włączaj TLS bez pewności co do certu brokera\n  #     (zły/nieznany cert blokuje połączenie ESP).\n  port: 1883\n  # EN: no skip_cert_cn_check here: since ESPHome 2026.11 it switches TLS on.\n  # PL: bez skip_cert_cn_check: od ESPHome 2026.11 ta opcja włącza TLS.\n\napi:\n  # A standalone MQTT receiver must not reboot because no Native API client is\n  # connected. ESPHome's default is reboot_timeout: 15min, which restarted these\n  # boards every 15 minutes (measured 2026-08-20/21: 51 distinct boot_id per\n  # board in one night, median 900 s apart). 0s disables that watchdog only -\n  # Native API and time: platform: homeassistant keep working.\n  reboot_timeout: 0s\nota:\n  - platform: esphome\n# Reception timestamp: SNTP first, HA time as a fallback. If only\n# `homeassistant` is listed and HA API is not connected, the clock\n# never gets set and /rx frames go out without `received_at` - the\n# add-on then reports \"no timestamp\" indefinitely. SNTP works from\n# WiFi alone, so it recovers frames even before HA sees the board.\ntime:\n  - platform: sntp\n    id: sntp_time\n    servers:\n      - pl.pool.ntp.org\n      - 0.pool.ntp.org\n  - platform: homeassistant\n    id: ha_time\n\nspi:\n  clk_pin: GPIO9\n  mosi_pin: GPIO10\n  miso_pin: GPIO11\n\nwmbus_radio:\n  radio_type: SX1262\n  cs_pin: GPIO8\n  reset_pin: GPIO12\n  busy_pin: GPIO13\n  irq_pin:\n    number: GPIO14\n    mode: input\n  fem_en_pin: GPIO2\n  fem_ctrl_pin: GPIO7\n  fem_pa_pin: GPIO46\n  dio2_rf_switch: true\n  has_tcxo: true\n  # A TCXO board sets XOSC_START_ERR on every power-up: the chip tries its own\n  # crystal before DIO3 is told to power the TCXO, and DIO3 is configured after\n  # reset. Clearing it once the reference is up is what the datasheet expects,\n  # and it is what makes the flag mean something - one that stays cleared was a\n  # boot artefact, one that comes back is a reference that really is not\n  # starting. Left off, the flag is always set and reports nothing.\n  clear_device_errors_on_boot: true\n  publish_dev_err_after_clear: true\n  rx_gain: boosted\n  # false is the right default. true switches the receive path to streaming and\n  # costs about 7 dB in weak signal - measured off/on/off on one board, with\n  # three untouched controls holding their RSSI percentile to the decibel.\n  # Turn it on only if a meter here actually sends more than about 150 decoded\n  # bytes: a three-phase electricity meter does, a water or heat meter does not.\n  # Check your longest decoded frame before enabling it prophylactically.\n  long_gfsk_packets: false\n  listen_mode: t1\n  listen_mode_filter_after_parse: false\n  diagnostic_mode: normal\n"
+    },
+    {
+      "id": "sx1262_heltec_v4r8",
+      "path": "examples/SX1262/Heltec V4-R8/SX1262_Heltec_V4R8_clean.yaml",
+      "radio_type": "SX1262",
+      "board": null,
+      "variant": "esp32s3",
+      "yaml": "# ESPHome wM-Bus Bridge RAW-only — Heltec WiFi LoRa 32 V4-R8 / SX1262\n#\n# EN: Derived from the working \"Heltec V4\" (V4.2) example. The V4-R8 uses the\n#     ESP32-S3R8 (8 MB octal PSRAM) and a DIFFERENT LoRa front-end: KCT8103L\n#     (V4.2 uses GC1109). Per Heltec's own driver (board-config.h / radio.c),\n#     the only functional change for a RAW-only receiver is fem_pa_pin 46 -> 5\n#     (PA_CTX moved to GPIO5; GPIO46 became the LED). fem_en/fem_ctrl unchanged.\n#     STATUS: pin map + RX levels validated against Heltec's driver source, but\n#     NOT yet flashed on physical R8 hardware. If it boots but receives nothing\n#     despite good RSSI, fem_pa_pin is the first suspect (KCT8103L != GC1109).\n# PL: Pochodzi od działającego przykładu \"Heltec V4\" (V4.2). R8 to ESP32-S3R8\n#     (8 MB octal PSRAM) i INNY front-end LoRa: KCT8103L (V4.2 ma GC1109). Wg\n#     sterownika Helteca jedyna funkcjonalna zmiana dla odbiornika RAW-only to\n#     fem_pa_pin 46 -> 5 (PA_CTX przeniesiony na GPIO5; GPIO46 przejął LED).\n#     STATUS: mapa pinów i poziomy RX zgodne ze sterownikiem Helteca, ale\n#     JESZCZE nie flashowane na fizycznym R8. Jak wstanie i nic nie odbierze\n#     mimo dobrego RSSI — pierwszy podejrzany to fem_pa_pin (KCT8103L != GC1109).\n\nsubstitutions:\n  devicename: esphome-wmbus-heltec-v4r8\n  friendly_name: \"wMBus Bridge Heltec V4-R8\"\n\nesphome:\n  name: ${devicename}\n  friendly_name: ${friendly_name}\n  min_version: 2026.1.3\n  name_add_mac_suffix: false\n\nesp32:\n  variant: esp32s3\n  flash_size: 16MB\n  cpu_frequency: 160MHz\n  framework:\n    type: esp-idf\n\npsram:\n  mode: octal  # V4-R8 = ESP32-S3R8, 8 MB octal PSRAM (V4.2 was quad/2 MB)\n\nexternal_components:\n  - source: github://Kustonium/esphome-wmbus-bridge-rawonly@main\n    components: [wmbus_radio]\n    refresh: 0s\n\nlogger:\n  level: info\n  logs:\n    mqtt: warn\n    component: warn\n\nwifi:\n  ssid: !secret wifi_ssid\n  password: !secret wifi_password\n  power_save_mode: none\n\nmqtt:\n  broker: !secret mqtt_broker\n  username: !secret mqtt_user\n  password: !secret mqtt_password\n  # EN: plain MQTT on 1883; don't enable TLS unless your broker has a valid cert\n  #     (a wrong/unknown cert blocks the ESP from connecting).\n  # PL: zwykłe MQTT na 1883; nie włączaj TLS bez pewności co do certu brokera\n  #     (zły/nieznany cert blokuje połączenie ESP).\n  port: 1883\n  # EN: no skip_cert_cn_check here: since ESPHome 2026.11 it switches TLS on.\n  # PL: bez skip_cert_cn_check: od ESPHome 2026.11 ta opcja włącza TLS.\n\napi:\n  # A standalone MQTT receiver must not reboot because no Native API client is\n  # connected. ESPHome's default is reboot_timeout: 15min, which restarted these\n  # boards every 15 minutes (measured 2026-08-20/21: 51 distinct boot_id per\n  # board in one night, median 900 s apart). 0s disables that watchdog only -\n  # Native API and time: platform: homeassistant keep working.\n  reboot_timeout: 0s\nota:\n  - platform: esphome\n# Reception timestamp: SNTP first, HA time as a fallback. If only\n# `homeassistant` is listed and HA API is not connected, the clock\n# never gets set and /rx frames go out without `received_at` - the\n# add-on then reports \"no timestamp\" indefinitely. SNTP works from\n# WiFi alone, so it recovers frames even before HA sees the board.\ntime:\n  - platform: sntp\n    id: sntp_time\n    servers:\n      - pl.pool.ntp.org\n      - 0.pool.ntp.org\n  - platform: homeassistant\n    id: ha_time\n\nspi:\n  clk_pin: GPIO9\n  mosi_pin: GPIO10\n  miso_pin: GPIO11\n\nwmbus_radio:\n  radio_type: SX1262\n  cs_pin: GPIO8\n  reset_pin: GPIO12\n  busy_pin: GPIO13\n  irq_pin:\n    number: GPIO14\n    mode: input\n  fem_en_pin: GPIO2     # KCT8103L CSD (unchanged vs V4.2)\n  fem_ctrl_pin: GPIO7   # FEM power / VFEM (unchanged vs V4.2)\n  fem_pa_pin: GPIO5     # KCT8103L CTX — was GPIO46 on V4.2 (GC1109 TX_EN)\n  dio2_rf_switch: true\n  has_tcxo: true\n  # A TCXO board sets XOSC_START_ERR on every power-up: the chip tries its own\n  # crystal before DIO3 is told to power the TCXO, and DIO3 is configured after\n  # reset. Clearing it once the reference is up is what the datasheet expects,\n  # and it is what makes the flag mean something - one that stays cleared was a\n  # boot artefact, one that comes back is a reference that really is not\n  # starting. Left off, the flag is always set and reports nothing.\n  clear_device_errors_on_boot: true\n  publish_dev_err_after_clear: true\n  rx_gain: boosted\n  # false is the right default. true switches the receive path to streaming and\n  # costs about 7 dB in weak signal - measured off/on/off on one board, with\n  # three untouched controls holding their RSSI percentile to the decibel.\n  # Turn it on only if a meter here actually sends more than about 150 decoded\n  # bytes: a three-phase electricity meter does, a water or heat meter does not.\n  # Check your longest decoded frame before enabling it prophylactically.\n  # The sign that you need it: the same meter logs\n  #   payload read short ... total_len=<over 255>\n  # on every transmission of that meter (for example total_len=353).\n  long_gfsk_packets: false\n  listen_mode: t1\n  listen_mode_filter_after_parse: false\n  diagnostic_mode: normal\n"
+    },
+    {
+      "id": "xiao_esp32_s3",
+      "path": "examples/SX1262/XIAO ESP32 S3/xiao_esp32_s3_clean.yaml",
+      "radio_type": "SX1262",
+      "board": null,
+      "variant": "esp32s3",
+      "yaml": "substitutions:\n  devicename: xiao-seed-esp-s3\n  friendly_name: \"wMBus Bridge XIAO ESP32-S3\"\n\nesphome:\n  name: ${devicename}\n  friendly_name: ${friendly_name}\n  min_version: 2026.1.3\n\nesp32:\n  variant: esp32s3\n  flash_size: 8MB\n  cpu_frequency: 160MHz\n  framework:\n    type: esp-idf\n\nexternal_components:\n  - source: github://Kustonium/esphome-wmbus-bridge-rawonly@main\n    components: [wmbus_radio]\n    refresh: 0s\n\nlogger:\n  level: info\n  logs:\n    mqtt: warn\n    component: warn\n\nwifi:\n  ssid: !secret wifi_ssid\n  password: !secret wifi_password\n  power_save_mode: none\n\nmqtt:\n  broker: !secret mqtt_broker\n  username: !secret mqtt_user\n  password: !secret mqtt_password\n  # EN: plain MQTT on 1883; don't enable TLS unless your broker has a valid cert\n  #     (a wrong/unknown cert blocks the ESP from connecting).\n  # PL: zwykłe MQTT na 1883; nie włączaj TLS bez pewności co do certu brokera\n  #     (zły/nieznany cert blokuje połączenie ESP).\n  port: 1883\n  # EN: no skip_cert_cn_check here: since ESPHome 2026.11 it switches TLS on.\n  # PL: bez skip_cert_cn_check: od ESPHome 2026.11 ta opcja włącza TLS.\n\napi:\n  # A standalone MQTT receiver must not reboot because no Native API client is\n  # connected. ESPHome's default is reboot_timeout: 15min, which restarted these\n  # boards every 15 minutes (measured 2026-08-20/21: 51 distinct boot_id per\n  # board in one night, median 900 s apart). 0s disables that watchdog only -\n  # Native API and time: platform: homeassistant keep working.\n  reboot_timeout: 0s\nota:\n  - platform: esphome\n# Reception timestamp: SNTP first, HA time as a fallback. If only\n# `homeassistant` is listed and HA API is not connected, the clock\n# never gets set and /rx frames go out without `received_at` - the\n# add-on then reports \"no timestamp\" indefinitely. SNTP works from\n# WiFi alone, so it recovers frames even before HA sees the board.\ntime:\n  - platform: sntp\n    id: sntp_time\n    servers:\n      - pl.pool.ntp.org\n      - 0.pool.ntp.org\n  - platform: homeassistant\n    id: ha_time\n\nspi:\n  clk_pin: GPIO7\n  miso_pin: GPIO8\n  mosi_pin: GPIO9\n\nwmbus_radio:\n  radio_type: SX1262\n  cs_pin: GPIO41\n  reset_pin: GPIO42\n  busy_pin: GPIO40\n  irq_pin:\n    number: GPIO39\n    mode: input\n  # REQUIRED on this board. Wio-SX1262 pin 1 (RF_SW) gates the module's internal\n  # RF switch and must be held high; without it the antenna never connects and\n  # the receiver is ~50 dB deaf. Not the same as dio2_rf_switch.\n  rf_sw_pin: GPIO38\n  has_tcxo: true\n  # A TCXO board sets XOSC_START_ERR on every power-up: the chip tries its own\n  # crystal before DIO3 is told to power the TCXO, and DIO3 is configured after\n  # reset. Clearing it once the reference is up is what the datasheet expects,\n  # and it is what makes the flag mean something - one that stays cleared was a\n  # boot artefact, one that comes back is a reference that really is not\n  # starting. Left off, the flag is always set and reports nothing.\n  clear_device_errors_on_boot: true\n  publish_dev_err_after_clear: true\n  rx_gain: boosted\n  # false is the right default. true switches the receive path to streaming and\n  # costs about 7 dB in weak signal - measured off/on/off on one board, with\n  # three untouched controls holding their RSSI percentile to the decibel.\n  # Turn it on only if a meter here actually sends more than about 150 decoded\n  # bytes: a three-phase electricity meter does, a water or heat meter does not.\n  # Check your longest decoded frame before enabling it prophylactically.\n  long_gfsk_packets: false\n  listen_mode: t1\n  listen_mode_filter_after_parse: false\n  diagnostic_mode: normal\n"
+    },
+    {
+      "id": "sx1276_heltec_v2",
+      "path": "examples/SX1276/HeltecV2/SX1276_Heltec_V2_clean.yaml",
+      "radio_type": "SX1276",
+      "board": "esp32dev",
+      "variant": "ESP32",
+      "yaml": "substitutions:\n  devicename: esphome-wmbus-heltec-v2\n  friendly_name: \"wMBus Bridge Heltec V2\"\n\nesphome:\n  name: ${devicename}\n  friendly_name: ${friendly_name}\n  min_version: 2026.1.3\n  name_add_mac_suffix: false\n\nesp32:\n  board: esp32dev\n  variant: ESP32\n  framework:\n    type: esp-idf\n\nexternal_components:\n  - source: github://Kustonium/esphome-wmbus-bridge-rawonly@main\n    components: [wmbus_radio]\n    refresh: 0s\n\nlogger:\n  level: info\n  logs:\n    mqtt: warn\n    component: warn\n\nwifi:\n  ssid: !secret wifi_ssid\n  password: !secret wifi_password\n  power_save_mode: none\n\nmqtt:\n  broker: !secret mqtt_broker\n  username: !secret mqtt_user\n  password: !secret mqtt_password\n  # EN: plain MQTT on 1883; don't enable TLS unless your broker has a valid cert\n  #     (a wrong/unknown cert blocks the ESP from connecting).\n  # PL: zwykłe MQTT na 1883; nie włączaj TLS bez pewności co do certu brokera\n  #     (zły/nieznany cert blokuje połączenie ESP).\n  port: 1883\n  # EN: no skip_cert_cn_check here: since ESPHome 2026.11 it switches TLS on.\n  # PL: bez skip_cert_cn_check: od ESPHome 2026.11 ta opcja włącza TLS.\n\napi:\n  # A standalone MQTT receiver must not reboot because no Native API client is\n  # connected. ESPHome's default is reboot_timeout: 15min, which restarted these\n  # boards every 15 minutes (measured 2026-08-20/21: 51 distinct boot_id per\n  # board in one night, median 900 s apart). 0s disables that watchdog only -\n  # Native API and time: platform: homeassistant keep working.\n  reboot_timeout: 0s\nota:\n  - platform: esphome\n\nspi:\n  clk_pin: GPIO5\n  mosi_pin: GPIO27\n  miso_pin: GPIO19\n\n# Reception timestamp: SNTP first, HA time as a fallback. If only\n# `homeassistant` is listed and HA API is not connected, the clock\n# never gets set and /rx frames go out without `received_at` - the\n# add-on then reports \"no timestamp\" indefinitely. SNTP works from\n# WiFi alone, so it recovers frames even before HA sees the board.\ntime:\n  - platform: sntp\n    id: sntp_time\n    servers:\n      - pl.pool.ntp.org\n      - 0.pool.ntp.org\n  - platform: homeassistant\n    id: ha_time\n\nwmbus_radio:\n  radio_type: SX1276\n  cs_pin: GPIO18\n  reset_pin: GPIO14\n  irq_pin:\n    number: GPIO35\n    mode: input\n  listen_mode: t1\n  listen_mode_filter_after_parse: false\n  diagnostic_mode: normal\n"
+    },
+    {
+      "id": "sx1276_t3s3",
+      "path": "examples/SX1276/LilygoT3S3/SX1276_T3S3_clean.yaml",
+      "radio_type": "SX1276",
+      "board": "esp32-s3-devkitc-1",
+      "variant": "esp32s3",
+      "yaml": "substitutions:\n  devicename: esphome-wmbus-lilygo-t3s3\n  friendly_name: \"wMBus Bridge LilyGO T3-S3\"\n\nesphome:\n  name: ${devicename}\n  friendly_name: ${friendly_name}\n  min_version: 2026.1.3\n  name_add_mac_suffix: false\n\nesp32:\n  board: esp32-s3-devkitc-1\n  variant: esp32s3\n  cpu_frequency: 160MHz\n  framework:\n    type: esp-idf\n\nexternal_components:\n  - source: github://Kustonium/esphome-wmbus-bridge-rawonly@main\n    components: [wmbus_radio]\n    refresh: 0s\n\nlogger:\n  level: info\n  logs:\n    mqtt: warn\n    component: warn\n\nwifi:\n  ssid: !secret wifi_ssid\n  password: !secret wifi_password\n  power_save_mode: none\n\nmqtt:\n  broker: !secret mqtt_broker\n  username: !secret mqtt_user\n  password: !secret mqtt_password\n  # EN: plain MQTT on 1883; don't enable TLS unless your broker has a valid cert\n  #     (a wrong/unknown cert blocks the ESP from connecting).\n  # PL: zwykłe MQTT na 1883; nie włączaj TLS bez pewności co do certu brokera\n  #     (zły/nieznany cert blokuje połączenie ESP).\n  port: 1883\n  # EN: no skip_cert_cn_check here: since ESPHome 2026.11 it switches TLS on.\n  # PL: bez skip_cert_cn_check: od ESPHome 2026.11 ta opcja włącza TLS.\n\napi:\n  # A standalone MQTT receiver must not reboot because no Native API client is\n  # connected. ESPHome's default is reboot_timeout: 15min, which restarted these\n  # boards every 15 minutes (measured 2026-08-20/21: 51 distinct boot_id per\n  # board in one night, median 900 s apart). 0s disables that watchdog only -\n  # Native API and time: platform: homeassistant keep working.\n  reboot_timeout: 0s\nota:\n  - platform: esphome\n\nspi:\n  id: spi_lora\n  clk_pin: GPIO05\n  mosi_pin: GPIO06\n  miso_pin: GPIO03\n\n# Reception timestamp: SNTP first, HA time as a fallback. If only\n# `homeassistant` is listed and HA API is not connected, the clock\n# never gets set and /rx frames go out without `received_at` - the\n# add-on then reports \"no timestamp\" indefinitely. SNTP works from\n# WiFi alone, so it recovers frames even before HA sees the board.\ntime:\n  - platform: sntp\n    id: sntp_time\n    servers:\n      - pl.pool.ntp.org\n      - 0.pool.ntp.org\n  - platform: homeassistant\n    id: ha_time\n\nwmbus_radio:\n  radio_type: SX1276\n  spi_id: spi_lora\n  cs_pin: GPIO07\n  reset_pin: GPIO08\n  irq_pin:\n    number: GPIO33\n    mode:\n      input: true\n      pullup: true\n  listen_mode: t1\n  listen_mode_filter_after_parse: false\n  diagnostic_mode: normal\n"
+    },
+    {
+      "id": "sx1276_lilygo_t3_v3_tcxo",
+      "path": "examples/SX1276/LilygoT3V3TCXO/SX1276_Lilygo_T3_V3_TCXO_clean.yaml",
+      "radio_type": "SX1276",
+      "board": "esp32dev",
+      "variant": "ESP32",
+      "yaml": "substitutions:\n  devicename: esphome-wmbus-lilygo-t3-v3-tcxo\n  friendly_name: \"wMBus Bridge LilyGO T3 V3 TCXO\"\n\nesphome:\n  name: ${devicename}\n  friendly_name: ${friendly_name}\n  min_version: 2026.1.3\n  name_add_mac_suffix: false\n\nesp32:\n  board: esp32dev\n  variant: ESP32\n  framework:\n    type: esp-idf\n\nexternal_components:\n  - source: github://Kustonium/esphome-wmbus-bridge-rawonly@main\n    components: [wmbus_radio]\n    refresh: 0s\n\nlogger:\n  level: info\n  logs:\n    mqtt: warn\n    component: warn\n\nwifi:\n  ssid: !secret wifi_ssid\n  password: !secret wifi_password\n  power_save_mode: none\n\nmqtt:\n  broker: !secret mqtt_broker\n  username: !secret mqtt_user\n  password: !secret mqtt_password\n  # EN: plain MQTT on 1883; don't enable TLS unless your broker has a valid cert\n  #     (a wrong/unknown cert blocks the ESP from connecting).\n  # PL: zwykłe MQTT na 1883; nie włączaj TLS bez pewności co do certu brokera\n  #     (zły/nieznany cert blokuje połączenie ESP).\n  port: 1883\n  # EN: no skip_cert_cn_check here: since ESPHome 2026.11 it switches TLS on.\n  # PL: bez skip_cert_cn_check: od ESPHome 2026.11 ta opcja włącza TLS.\n\napi:\n  # A standalone MQTT receiver must not reboot because no Native API client is\n  # connected. ESPHome's default is reboot_timeout: 15min, which restarted these\n  # boards every 15 minutes (measured 2026-08-20/21: 51 distinct boot_id per\n  # board in one night, median 900 s apart). 0s disables that watchdog only -\n  # Native API and time: platform: homeassistant keep working.\n  reboot_timeout: 0s\nota:\n  - platform: esphome\nmdns:\n  disabled: false\n# Reception timestamp: SNTP first, HA time as a fallback. If only\n# `homeassistant` is listed and HA API is not connected, the clock\n# never gets set and /rx frames go out without `received_at` - the\n# add-on then reports \"no timestamp\" indefinitely. SNTP works from\n# WiFi alone, so it recovers frames even before HA sees the board.\ntime:\n  - platform: sntp\n    id: sntp_time\n    servers:\n      - pl.pool.ntp.org\n      - 0.pool.ntp.org\n  - platform: homeassistant\n    id: ha_time\n\nspi:\n  clk_pin: GPIO5\n  mosi_pin: GPIO27\n  miso_pin: GPIO19\n\nwmbus_radio:\n  radio_type: SX1276\n  # GPIO18 per the T3 V3.0 schematic and LilyGO's own code; their wiki table says 7.\n  cs_pin: GPIO18\n  reset_pin: GPIO23\n  irq_pin:\n    number: GPIO32\n    mode: input\n\n  tcxo_pin: GPIO12\n\n  listen_mode: t1\n  listen_mode_filter_after_parse: false\n\n  diagnostic_mode: normal\n  diagnostic_summary_interval: 60s\n"
+    }
+  ]
+}

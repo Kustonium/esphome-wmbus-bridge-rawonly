@@ -2,11 +2,70 @@
 
 [Polska wersja](RELEASE_NOTES_PL.md)
 
+## LilyGO T3 V3.0 TCXO example: radio CS pin
+
+- **[The T3 V3.0 TCXO example](https://github.com/Kustonium/esphome-wmbus-bridge-rawonly/tree/main/examples/SX1276/LilygoT3V3TCXO)** set `cs_pin: GPIO7`, a pin of the board's internal flash; ESPHome refused the configuration. It is now `GPIO18`, as on the T3 V3.0 schematic and in LilyGO's own code (LilyGO's wiki table still says 7). The other pins were checked against the schematic and are unchanged.
+- CI now compiles this example, so a broken board config can no longer go unnoticed.
+
+---
+
+## Manifest for YAML generators
+
+- **New file [`examples/manifest.json`](https://github.com/Kustonium/esphome-wmbus-bridge-rawonly/blob/main/examples/manifest.json):** every `wmbus_radio` option with its default, allowed values and range, plus the `*_clean.yaml` board presets. It is generated from the component's schema by [`tests/ci/export_manifest.py`](https://github.com/Kustonium/esphome-wmbus-bridge-rawonly/blob/main/tests/ci/export_manifest.py), and CI fails when it is out of date.
+- It is the groundwork for building a board's YAML in the Home Assistant add-on: the add-on reads the manifest at a release tag and pins the generated YAML to the same tag, so it cannot offer options the component does not have.
+
+No change to the firmware.
+
+---
+
+## Docs checked against the current code
+
+- **`both` costs nothing on T1 any more**, but [troubleshooting](https://github.com/Kustonium/esphome-wmbus-bridge-rawonly/blob/main/docs/TROUBLESHOOTING.md) still recommended two separate receivers and said `both` hurts T1. That came from a bug fixed on 2026-09-30; the text now says so, and the old `both` part of [benchmarks](https://github.com/Kustonium/esphome-wmbus-bridge-rawonly/blob/main/docs/BENCHMARKS.md) is marked out of date.
+- **MQTT outage:** troubleshooting quoted a log line that does not exist. By default (`mqtt_buffer_size: 0`) messages from the outage are lost and the board reports how many when MQTT is back; the text now says this and points to the buffer.
+- **Log lines** were shown as "English / Polish" in one line; the board writes one language, chosen by `log_language`.
+- **[Configuration reference](https://github.com/Kustonium/esphome-wmbus-bridge-rawonly/blob/main/docs/CONFIG_REFERENCE_MINIMAL.md):** four SX1262 bench options were not described anywhere (`sx1262_stream_poll_ms`, `sx1262_stream_quiet_ms`, `sx1262_force_long_stream`, `sx1262_regulator`); `busy_pin` is enforced on LR1121 only.
+- **[Diagnostics](https://github.com/Kustonium/esphome-wmbus-bridge-rawonly/blob/main/docs/DIAGNOSTIC.md):** what each `diagnostic_mode` sends now matches the code (suggestions from `normal`, `debug` events limited to `highlight_meters`).
+- Links from diagnostics to troubleshooting sections were broken after the "advanced" labels; fixed.
+- **LR1121:** without `lr1121_allow_experimental` the build error said the driver had never run on hardware. It now says it runs on one board model in one home.
+
+---
+
+## Docs: the beginner path in plain words
+
+- **[Quick start](https://github.com/Kustonium/esphome-wmbus-bridge-rawonly/blob/main/docs/QUICKSTART.md), [start here](https://github.com/Kustonium/esphome-wmbus-bridge-rawonly/blob/main/docs/START_HERE.md) and the beginner sections of [troubleshooting](https://github.com/Kustonium/esphome-wmbus-bridge-rawonly/blob/main/docs/TROUBLESHOOTING.md)** rewritten sentence by sentence: jargon replaced or explained on first use (driver, MQTT, broker, RSSI), shorter sentences, what to do before why. Diagnostics details stay, labelled for those who read them. Same facts, same headings; the advanced troubleshooting sections are unchanged.
+- **CC1101 in the quick start:** it said the chip had never been tested on the project's bench and that S1 was not measured. Both were out of date; it now matches [choosing a radio chip](https://github.com/Kustonium/esphome-wmbus-bridge-rawonly/blob/main/docs/CHIP_SELECTION.md) (works in T1, about 5 dB weaker in S1).
+
+No code change.
+
+---
+
+## Docs: quick start and troubleshooting checked with a beginner's eyes
+
+- **[Troubleshooting](https://github.com/Kustonium/esphome-wmbus-bridge-rawonly/blob/main/docs/TROUBLESHOOTING.md)** starts with a "Start from the symptom" table in plain words, a board-to-chip table, and a new section for the most common question: one meter never shows up while the others do. Sections that need the diagnostics are marked "advanced".
+- **Fixed a contradiction:** section 2 still said to keep `sx1276_busy_ether_mode: adaptive`; the default and the advice in section 8 is `normal`.
+- **[Quick start](https://github.com/Kustonium/esphome-wmbus-bridge-rawonly/blob/main/docs/QUICKSTART.md):** every board links straight to its `*_clean.yaml` and shows its chip; where to open the board log and how long to wait; "Filter by value" takes the reading, not the meter number; how to tell a meter encrypts and who has the AES key; after changing `listen_mode`, install again.
+
+No code change.
+
+---
+
+## Docs: shorter, with a path for people who just want it working
+
+- **[Documentation index](https://github.com/Kustonium/esphome-wmbus-bridge-rawonly/blob/main/docs/README.md)** now has two paths: "I want it to work" (quick start, troubleshooting, choosing a chip) and "I want to understand and tune it" (everything else). The quick start was not in the index before.
+- **Removed:** `README_FULL` (older README text; everything in it is in the configuration reference, diagnostics and the root README) and `README_DIAGNOSTICS_SNIPPET` (a fragment repeating the diagnostics page). Also removed: a link to a `MIGRATION` page that never existed.
+- **Moved to [`docs/dev/`](https://github.com/Kustonium/esphome-wmbus-bridge-rawonly/blob/main/docs/dev/README.md):** the CC1101 RX bench and LR1121 runtime diagnostics notes. They describe bench tests, not normal use.
+- **[Configuration reference](https://github.com/Kustonium/esphome-wmbus-bridge-rawonly/blob/main/docs/CONFIG_REFERENCE_MINIMAL.md):** the four CC1101 options that were only described in the bench notes (`cc1101_carrier_sense`, `cc1101_sync_15_16`, `cc1101_rx_state_wait`, `cc1101_idle_rx_refresh`) are now in the table.
+- Four documents had their file name as the title; they now have a real one.
+
+No code change.
+
+---
+
 ## Docs: every diagnostic hint code explained
 
 - **[DIAGNOSTIC.md](https://github.com/Kustonium/esphome-wmbus-bridge-rawonly/blob/main/docs/DIAGNOSTIC.md#hint_code-what-the-board-thinks-is-wrong): a table of all 21 `hint_code` values** the board can put in `summary` and in the `DIAG hint:` log line, in the order the firmware checks them: the condition and thresholds taken from the code, what it usually means, what to do, and on which chip and mode it can appear. Until now only `NO_DATA`, `RX_NO_MATCH`, `SIGNAL_TOO_STRONG` and `RX_READ_FAILURES` were described.
 - **[DIAGNOSTICS_QUICK_REFERENCE.md](https://github.com/Kustonium/esphome-wmbus-bridge-rawonly/blob/main/docs/DIAGNOSTICS_QUICK_REFERENCE.md):** the same codes, one line each.
-- **[TROUBLESHOOTING.md](https://github.com/Kustonium/esphome-wmbus-bridge-rawonly/blob/main/docs/TROUBLESHOOTING.md#20-suddenly-almost-every-c1-frame-fails-crc-on-every-meter-at-once), new scenario 20:** suddenly every C1 frame fails CRC on all meters at once (`C1_INTERFERENCE_OR_RX`).
+- **[TROUBLESHOOTING.md](https://github.com/Kustonium/esphome-wmbus-bridge-rawonly/blob/main/docs/TROUBLESHOOTING.md#20-suddenly-almost-every-c1-frame-fails-crc-on-every-meter-at-once-advanced), new scenario 20:** suddenly every C1 frame fails CRC on all meters at once (`C1_INTERFERENCE_OR_RX`).
 - **[CONTRIBUTING.md](https://github.com/Kustonium/esphome-wmbus-bridge-rawonly/blob/main/CONTRIBUTING.md#changing-how-the-radio-receives):** two more rules for measuring a receive change: swap boards or antennas in A-B-B-A blocks, and fix the threshold for "no difference" before measuring.
 
 No code change.
@@ -142,7 +201,7 @@ No code change.
 
 - New `cc1101_rx_state_wait` and `cc1101_idle_rx_refresh` switches, both false by default. Test MARCSTATE-confirmed restart separately from guarded 50 ms idle refresh; neither changes `cc1101_sync_15_16`.
 - Effective settings and cumulative refresh/timeout counters appear in configuration/status reports. Host tests cover state transitions, timeouts and packet-arrival guards; RF results remain to be measured.
-- See [CC1101 RX bench](CC1101_RX_BENCH.md) for A-B-A phases and limitations.
+- See [CC1101 RX bench](dev/CC1101_RX_BENCH.md) for A-B-A phases and limitations.
 
 ## Listen mode switchable from the Home Assistant add-on, without compiling
 

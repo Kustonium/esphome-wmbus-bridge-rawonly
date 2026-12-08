@@ -1,4 +1,4 @@
-# CHIP_SELECTION.md
+# Choosing a radio chip
 
 [Polska wersja](CHIP_SELECTION_PL.md)
 

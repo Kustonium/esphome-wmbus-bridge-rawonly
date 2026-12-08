@@ -2,43 +2,40 @@
 
 [English version](README.md)
 
-Ten katalog zawiera dokumentację projektu. Główny `README_PL.md` w katalogu głównym jest tylko stroną startową.
+Główny [`README_PL.md`](../README_PL.md) jest stroną startową. Tu jest reszta.
 
-## Zacznij tutaj
+## Chcę, żeby działało
 
-- [`START_HERE_PL.md`](START_HERE_PL.md)
+Wystarczą te trzy dokumenty, czytane w tej kolejności:
 
-## Zalecana kolejność
+1. [Szybki start](QUICKSTART_PL.md): od zera do liczników w Home Assistant, bez pisania YAML-a od podstaw.
+2. [Rozwiązywanie problemów](TROUBLESHOOTING_PL.md): objaw, przyczyna, co zrobić.
+3. [Wybór układu radiowego](CHIP_SELECTION_PL.md): jaką płytkę kupić albo dlaczego Twoja słyszy mniej niż inna.
 
-1. [`START_HERE_PL.md`](START_HERE_PL.md)
-2. [`CONFIG_REFERENCE_MINIMAL_PL.md`](CONFIG_REFERENCE_MINIMAL_PL.md)
-3. [`RADIO_OPTIONS_MINIMAL_PL.md`](RADIO_OPTIONS_MINIMAL_PL.md)
-4. [`DIAGNOSTIC_PL.md`](DIAGNOSTIC_PL.md)
-5. [`TROUBLESHOOTING_PL.md`](TROUBLESHOOTING_PL.md)
-6. [`CHIP_SELECTION_PL.md`](CHIP_SELECTION_PL.md)
-7. [`RX_PIPELINE_PL.md`](RX_PIPELINE_PL.md)
+## Chcę rozumieć i stroić
 
-## Referencja
+- [Od czego zacząć](START_HERE_PL.md): czym jest projekt i jak czytać resztę.
+- [Referencja konfiguracji](CONFIG_REFERENCE_MINIMAL_PL.md): wszystkie opcje YAML i tematy MQTT.
+- [Opcje radiowe](RADIO_OPTIONS_MINIMAL_PL.md): piny i ustawienia każdego układu.
+- [Diagnostyka](DIAGNOSTIC_PL.md) i jej [szybka ściąga](DIAGNOSTICS_QUICK_REFERENCE_PL.md).
+- [Tor RX](RX_PIPELINE_PL.md): co dzieje się z ramką od radia do MQTT.
+- [Bufor MQTT, QoS i znacznik czasu](BUFFER_QOS_TIMESTAMP_PL.md).
+- [Automatyzacja `on_frame`](ON_FRAME_PL.md): własny kod dla każdej odebranej ramki.
+- [Pomiary](BENCHMARKS_PL.md): płytki porównane na prawdziwych licznikach.
 
-- [`DIAGNOSTICS_QUICK_REFERENCE_PL.md`](DIAGNOSTICS_QUICK_REFERENCE_PL.md)
-- [`README_DIAGNOSTICS_SNIPPET_PL.md`](README_DIAGNOSTICS_SNIPPET_PL.md)
-- [`RADIO_OPTIONS_MINIMAL_PL.md`](RADIO_OPTIONS_MINIMAL_PL.md)
-- [`CONFIG_REFERENCE_MINIMAL_PL.md`](CONFIG_REFERENCE_MINIMAL_PL.md)
-- [`MIGRATION_PL.md`](MIGRATION_PL.md)
-- [`BUFFER_QOS_TIMESTAMP_PL.md`](BUFFER_QOS_TIMESTAMP_PL.md)
-- [`RELEASE_NOTES_PL.md`](RELEASE_NOTES_PL.md)
-- Historia zmian: [GitHub Releases](https://github.com/Kustonium/esphome-wmbus-bridge-rawonly/releases)
+## Historia zmian
+
+- [Historia zmian](RELEASE_NOTES_PL.md)
+- [GitHub Releases](https://github.com/Kustonium/esphome-wmbus-bridge-rawonly/releases)
 
 ## Atrybucja i uprawnienia
 
-- [`ATTRIBUTION_PL.md`](ATTRIBUTION_PL.md)
-- [`PERMISSION_PL.md`](PERMISSION_PL.md)
+- [Atrybucja i licencja](ATTRIBUTION_PL.md)
+- [Zgoda autora projektu źródłowego](PERMISSION_PL.md)
 
-## Dłuższe notatki
+## Notatki z pomiarów
 
-- [`README_FULL_PL.md`](README_FULL_PL.md)
-- [`BENCHMARKS_PL.md`](BENCHMARKS_PL.md)
-
+[`dev/`](dev/README_PL.md): opisy opcji i instrumentów używanych przy testach na stanowisku. Do zwykłego używania nie są potrzebne.
 
 ## Wersje językowe dokumentacji
 

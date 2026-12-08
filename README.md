@@ -250,6 +250,7 @@ Main documentation lives in `docs/`. Examples live in `examples/`.
 
 Start here:
 
+- [`docs/QUICKSTART.md`](docs/QUICKSTART.md) - from zero to meters in Home Assistant
 - [`docs/START_HERE.md`](docs/START_HERE.md)
 - [`docs/CONFIG_REFERENCE_MINIMAL.md`](docs/CONFIG_REFERENCE_MINIMAL.md)
 - [`docs/RADIO_OPTIONS_MINIMAL.md`](docs/RADIO_OPTIONS_MINIMAL.md)
@@ -265,8 +266,6 @@ Deeper notes:
 - [`docs/BENCHMARKS.md`](docs/BENCHMARKS.md)
 - [`docs/RX_PIPELINE.md`](docs/RX_PIPELINE.md)
 - Release notes: [GitHub Releases](https://github.com/Kustonium/esphome-wmbus-bridge-rawonly/releases)
-
-Older detailed README content was moved to [`docs/README_FULL.md`](docs/README_FULL.md).
 
 ## Support
 

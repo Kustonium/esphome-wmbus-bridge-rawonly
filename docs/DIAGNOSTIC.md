@@ -41,9 +41,9 @@ Legacy `telegram_topic` and `diagnostic_topic` still work, but they are manual o
 |---|---|
 | `off` | no MQTT diagnostics |
 | `low` | global summary + hint |
-| `normal` | global summary + 15-min summary + meter snapshot for `highlight_meters` |
-| `debug` | `normal` + drop/RX-path events |
-| `dev` | full developer diagnostics including raw/debug payloads |
+| `normal` | global summary + 15-min summary + meter snapshot for `highlight_meters` + suggestions |
+| `debug` | `normal` + drop/RX-path events, limited to `highlight_meters` |
+| `dev` | full developer diagnostics: raw/debug payloads, events for every meter, 60-min summary, statistics for all meters |
 
 Deprecated aliases:
 - `medium` -> `normal`
@@ -158,22 +158,22 @@ of that mode only.
 | `NO_DATA` | `total` = 0 and `irq_fired` = 0 | the receiver never triggered | check antenna, frequency, wiring | any chip, any mode |
 | `RX_NO_MATCH` | `total` = 0, `irq_fired` > 0 | something transmits, nothing passes the filter | check `listen_mode`, `min_preamble_bits`, the meter's mode | any |
 | `C1_WEAK_SIGNAL` | C1 frames, none decoded, all failed DLL CRC; C1 drop RSSI ≤ −95 dBm | C1 too weak | better antenna or placement | `c1`, `both` |
-| `C1_INTERFERENCE_OR_RX` | as above, but C1 drop RSSI > −95 dBm | C1 heard well enough and still all corrupt: interference or receiver settings | look for a new 868 MHz source near the board, compare with a second receiver ([scenario 20](TROUBLESHOOTING.md#20-suddenly-almost-every-c1-frame-fails-crc-on-every-meter-at-once)) | `c1`, `both` |
+| `C1_INTERFERENCE_OR_RX` | as above, but C1 drop RSSI > −95 dBm | C1 heard well enough and still all corrupt: interference or receiver settings | look for a new 868 MHz source near the board, compare with a second receiver ([scenario 20](TROUBLESHOOTING.md#20-suddenly-almost-every-c1-frame-fails-crc-on-every-meter-at-once-advanced)) | `c1`, `both` |
 | `C1_OVERLOAD_OR_MULTIPATH` | ≥ 3 C1 CRC failures and ≥ 5 % of C1 frames; C1 OK RSSI ≥ −65, C1 drop RSSI ≥ −80 | strong C1 still corrupt: overload or multipath | move the antenna 0.5–2 m, turn it, attenuate, remove an amplifier | `c1`, `both` |
 | `S1_WEAK_SIGNAL` | S1 frames, none decoded, all failed CRC; S1 drop RSSI ≤ −95 dBm | S1 too weak | better antenna or placement | `s1` |
 | `S1_INTERFERENCE_OR_RX` | as above, S1 drop RSSI > −95 dBm | interference or receiver settings | as for `C1_INTERFERENCE_OR_RX` | `s1` |
 | `S1_MANCHESTER_ERRORS` | ≥ 20 % of S1 frames dropped at the Manchester stage | collisions, interference, or not locked to the 32.768 kbps S-mode timing | see [scenario 10](TROUBLESHOOTING.md#10-s1-mode-receives-nothing) | `s1` |
 | `S1_OVERLOAD_OR_MULTIPATH` | any S1 CRC failure; S1 OK RSSI ≥ −65, S1 drop RSSI ≥ −80 | strong S1 still corrupt | move or turn the antenna, attenuate | `s1` |
 | `T1_OVERLOAD_OR_MULTIPATH` | any T1 CRC failure; T1 OK RSSI ≥ −65, T1 drop RSSI ≥ −80 | strong T1 still corrupt | move or turn the antenna, attenuate, remove an amplifier | `t1`, `both` |
-| `SX1276_BUSY_ETHER` | SX1276; `drop_pct` ≥ 40, drop RSSI ≤ −90, OK RSSI ≥ −82, gap ≥ 10 dB; and `false_start_like` ≥ 40 or `raw_drain_attempted` ≥ 20 or a FIFO overrun | dense ether: many distant or overlapping meters, not a bad antenna | see [scenario 8](TROUBLESHOOTING.md#8-which-sx1276_busy_ether_mode-should-i-use) | SX1276 |
+| `SX1276_BUSY_ETHER` | SX1276; `drop_pct` ≥ 40, drop RSSI ≤ −90, OK RSSI ≥ −82, gap ≥ 10 dB; and `false_start_like` ≥ 40 or `raw_drain_attempted` ≥ 20 or a FIFO overrun | dense ether: many distant or overlapping meters, not a bad antenna | see [scenario 8](TROUBLESHOOTING.md#8-which-sx1276_busy_ether_mode-should-i-use-advanced) | SX1276 |
 | `BUSY_ETHER_WEAK_TRASH` | `drop_pct` ≥ 40, drop RSSI ≤ −90, OK RSSI ≥ −82, gap ≥ 10 dB | as above, other chips: the drops are distant neighbours | usually nothing; check that your own meters are decoded | any chip |
 | `WEAK_SIGNAL` | `drop_pct` ≥ 60, drop RSSI ≤ −92, and nothing decoded or OK RSSI ≤ −86 | everything is weak | better antenna or placement | any |
 | `T1_SYMBOL_ERRORS` | ≥ 200 T1 symbols and ≥ 5 % invalid 3-of-6 | collisions, interference, bit errors | check RF noise sources, compare with a second receiver | `t1`, `both` |
 | `T1_BITFLIPS` | T1 CRC failures ≥ 10 % of T1 frames, invalid symbols < 2 % | frames decode but single bits are wrong | look for intermittent interference near the board | `t1`, `both` |
-| `SX1276_RX_NOISY` | SX1276; `drop_pct` ≥ 20, and `preamble_read_failed` ≥ 20 or `payload_size_unknown` ≥ 10 | many false or unreadable starts | see [scenario 4](TROUBLESHOOTING.md#4-many-false_start_like-probe_start_aborted-or-preamble_read_failed) | SX1276 |
+| `SX1276_RX_NOISY` | SX1276; `drop_pct` ≥ 20, and `preamble_read_failed` ≥ 20 or `payload_size_unknown` ≥ 10 | many false or unreadable starts | see [scenario 4](TROUBLESHOOTING.md#4-many-false_start_like-probe_start_aborted-or-preamble_read_failed-advanced) | SX1276 |
 | `GOOD` | something decoded, `drop_pct` ≤ 10 | stable link | nothing | any |
 | `ALL_DROPPED` | frames reached parsing, none decoded, no row above matched | wrong `listen_mode`, or too weak, or colliding | check `listen_mode` against what the meters send | any |
-| `OK` | none of the above | no known pattern | read the counters ([scenario 1](TROUBLESHOOTING.md#1-summary-looks-good-but-the-meter-is-still-missing-packets)) | any |
+| `OK` | none of the above | no known pattern | read the counters ([scenario 1](TROUBLESHOOTING.md#1-summary-looks-good-but-the-meter-is-still-missing-packets-advanced)) | any |
 
 Checked last; when one matches, it replaces the code above:
 
@@ -345,7 +345,7 @@ MQTT publishing is intentionally separated from radio reception.
 
 If MQTT is unavailable, received frames are still logged locally and MQTT publishing is skipped with a throttled warning. This helps separate RF problems from transport problems.
 
-If you see `Have data / odebrano dane` locally but nothing reaches the backend, debug MQTT. If you do not see local `Have data` lines, debug RF/board configuration first.
+If you see `Have data` lines locally but nothing reaches the backend, debug MQTT. If you do not see local `Have data` lines, debug RF/board configuration first.
 
 ## Boot configuration report
 

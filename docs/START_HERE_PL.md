@@ -1,66 +1,75 @@
-# START_HERE_PL.md
+# Od czego zacząć: jak czytać to repozytorium
 
 [English version](START_HERE.md)
 
-Ten plik jest ścieżką czytania tego repozytorium.
+W repozytorium jest dużo dokumentów, bo każdy odpowiada na inne pytanie. Nie czytaj wszystkiego
+naraz. Ten plik prowadzi po kolei.
 
-W repo jest dużo plików Markdown, bo każdy odpowiada na inne pytanie. Jeśli zaczynasz od zera, nie czytaj wszystkiego naraz. Idź po kolei.
+Chcesz po prostu zobaczyć liczniki w Home Assistant? Wystarczy [szybki start](QUICKSTART_PL.md).
+Ten plik jest dla tych, którzy chcą też rozumieć, co się dzieje.
 
-## 0. Najpierw zrozum, czym jest ten projekt
+## 0. Czym jest ten projekt
 
-To **nie jest** all-in-one dekoder liczników w ESPHome.
-
-Urządzenie ESP jest tylko odbiornikiem RF Wireless M-Bus i publisherem MQTT.
+Płytka z tym oprogramowaniem **nie odczytuje liczników sama**. Tylko słucha radia i przekazuje
+to, co usłyszy, do Home Assistant przez MQTT. Odczytaniem zajmuje się osobny dodatek.
 
 ```text
-licznik -> SX1262/SX1276/CC1101/LR1121 -> ESPHome wmbus_radio -> MQTT -> backend/wmbusmeters -> Home Assistant
+licznik -> płytka z radiem (SX1262/SX1276/CC1101/LR1121) -> MQTT -> dodatek (wmbusmeters) -> Home Assistant
 ```
 
-ESP nie robi:
+Płytka **nie** robi:
 
-- wyboru driverów liczników,
-- deszyfrowania AES,
-- sensorów z wartościami liczników,
-- zastępowania `wmbusmeters`.
+- rozpoznawania typu licznika (w dodatku nazywa się to „driver”),
+- odszyfrowywania kluczem AES,
+- encji z odczytami liczników,
+- tego, co robi `wmbusmeters`; nie zastępuje go.
 
-ESP robi:
+Płytka robi:
 
-- odbiór ramek T1/C1 oraz eksperymentalny odbiór S1,
-- walidację i normalizację telegramów,
-- publikację poprawnego HEX telegramu do MQTT,
-- diagnostykę RF.
+- odbiór wiadomości od liczników w trybach T1 i C1, a eksperymentalnie także S1,
+- sprawdzenie, czy wiadomość dotarła cała i bez błędów,
+- wysłanie poprawnej wiadomości do MQTT jako ciąg znaków szesnastkowych (HEX),
+- diagnostykę odbioru: ile słyszy, co gubi i dlaczego.
 
-Jeśli chcesz jeden YAML ESPHome, który od razu tworzy sensory Home Assistant bez backendu, to nie jest najkrótsza ścieżka.
+Jeśli szukasz jednego pliku ESPHome, który od razu tworzy encje w Home Assistant bez dodatku, ten
+projekt nie jest najkrótszą drogą.
 
 ## 1. Wybierz sprzęt
 
 Przeczytaj:
 
-- [`CHIP_SELECTION_PL.md`](CHIP_SELECTION_PL.md)
-- [`examples/README_PL.md`](../examples/README_PL.md)
+- [wybór układu radiowego](CHIP_SELECTION_PL.md)
+- [przykłady](../examples/README_PL.md)
 
-Zalecana kolejność dla początkujących:
+Kolejność dla początkujących:
 
-1. **XIAO ESP32-S3 + Wio-SX1262** — kompaktowy, bez OLED-a, bardzo dobry praktyczny target. Wymaga `rf_sw_pin: GPIO38` — moduł bramkuje tor antenowy i bez tego pracuje z czułością niższą o około 30 dB. Przykład w repo już to zawiera; jeśli piszesz YAML samodzielnie, nie pomiń tej opcji.
-2. **Heltec WiFi LoRa 32 V4** — dobra płytka dev z SX1262, ale V4 wymaga poprawnego YAML-a z FEM/RF switch.
-3. **Heltec WiFi LoRa 32 V2 / LilyGo T3-S3 SX1276** — używalne targety SX1276.
-4. **CC1101** — eksperymentalnie, tylko zaawansowane/testowe użycie. Wymaga `GDO0 + GDO2` i jawnego włączenia w YAML.
-5. **Waveshare ESP32-S3-LR1121-HF** — eksperymentalnie, najnowszy nabytek. Na tym sprzęcie odbiera T1, C1 i S1, ale nie jest sprawdzony w czasie. Wymaga `lr1121_allow_experimental: true`, `tcxo_voltage: 3.0v` oraz `logger: hardware_uart: USB_SERIAL_JTAG`.
+1. **XIAO ESP32-S3 + Wio-SX1262**: mała, bez wyświetlacza, bardzo dobra na start. W pliku musi być
+   `rf_sw_pin: GPIO38`. Bez tego moduł słyszy około 1000 razy słabiej (30 dB). Gotowy przykład już
+   to ma; jeśli piszesz plik sam, nie pomiń tej linii.
+2. **Heltec WiFi LoRa 32 V4**: dobra płytka z SX1262, ale potrzebuje swojego pliku, bo ma dodatkowy
+   wzmacniacz i przełącznik antenowy, które trzeba ustawić.
+3. **Heltec WiFi LoRa 32 V2 / LilyGO T3-S3 z SX1276**: działają.
+4. **CC1101**: eksperymentalnie, raczej dla tych, którzy lubią testować. Trzeba podłączyć oba
+   wyprowadzenia GDO0 i GDO2 i włączyć obsługę w pliku.
+5. **Waveshare ESP32-S3-LR1121-HF**: eksperymentalnie, najnowsza płytka. Odbiera T1, C1 i S1, ale
+   nie działa jeszcze długo. W pliku muszą być `lr1121_allow_experimental: true`,
+   `tcxo_voltage: 3.0v` i `logger: hardware_uart: USB_SERIAL_JTAG`.
 
-Ważne: nie kopiuj YAML-i między Heltec V2/V3/V4 w ciemno. V4 nie jest zamiennikiem drop-in dla starszych płytek.
+Ważne: nie przenoś plików między Heltecami V2, V3 i V4. Każda wersja ma inne podłączenia, a plik
+od jednej nie zadziała dobrze na innej.
 
-## 2. Wybierz pasujący przykład YAML
+## 2. Weź gotowy plik dla swojej płytki
 
-Wejdź do [`examples/`](../examples/).
+Wejdź do [`examples/`](../examples/). Dla każdej płytki są dwa pliki:
 
-Użyj pliku `*_clean.yaml`, jeśli rozumiesz już płytkę.
+- `*_clean.yaml`: sama konfiguracja, do wklejenia,
+- `*_commented.yaml`: to samo, z objaśnieniem każdej linii.
 
-Użyj pliku `*_commented.yaml`, jeśli chcesz wiedzieć, po co są konkretne piny/opcje.
-
-Aktualne grupy przykładów:
+Foldery z przykładami:
 
 ```text
 examples/SX1262/Heltec V4/
+examples/SX1262/Heltec V4-R8/
 examples/SX1262/Heltec V3/
 examples/SX1262/XIAO ESP32 S3/
 examples/SX1276/HeltecV2/
@@ -68,28 +77,27 @@ examples/SX1276/LilygoT3S3/
 examples/SX1276/LilygoT3V3TCXO/
 examples/CC1101/
 examples/LR1121/Waveshare ESP32-S3-LR1121-HF/
-examples/repeater-espnow/        odbiornik bez sieci domowej + most ESP-NOW
+examples/repeater-espnow/        odbiornik bez sieci domowej (most ESP-NOW)
 ```
 
-Do normalnego użycia zostaw:
+Na co dzień zostaw:
 
 ```yaml
 diagnostic_mode: normal
 ```
 
-Dla znanych liczników dodaj:
+Jeśli znasz numery swoich liczników, dopisz je:
 
 ```yaml
 highlight_meters:
   - "12345678"
 ```
 
-To włącza snapshoty per licznik dla najważniejszych liczników.
+Wtedy płytka zbiera osobne statystyki dla tych liczników: jak często je słyszy i z jakim sygnałem.
 
+## 3. Tryb odbioru i częstotliwość
 
-## 3. Wybierz tryb odbioru i częstotliwość
-
-Dla większości instalacji zacznij od T1 albo T1/C1:
+Liczniki nadają w różnych trybach. Najczęściej spotkasz T1 i C1. Zacznij od T1 albo od obu naraz:
 
 ```yaml
 wmbus_radio:
@@ -101,21 +109,21 @@ wmbus_radio:
   listen_mode: both
 ```
 
-`both` oznacza tylko T1/C1. Nie obejmuje S1.
+`both` to T1 i C1 razem. Nie obejmuje S1.
 
-S1 jest eksperymentalnym, osobnym trybem odbioru:
+S1 to osobny, eksperymentalny tryb:
 
 ```yaml
 wmbus_radio:
   listen_mode: s1
 ```
 
-Domyślne częstotliwości zależą od trybu:
+Częstotliwość ustawia się sama według trybu:
 
-- `t1`, `c1`, `both` -> `868.950 MHz`
-- `s1` -> `868.300 MHz`
+- `t1`, `c1`, `both`: `868.950 MHz`
+- `s1`: `868.300 MHz`
 
-Używaj `frequency:` tylko wtedy, gdy musisz nadpisać domyślną wartość, na przykład do testów kompatybilności S1:
+`frequency:` wpisuj tylko wtedy, gdy naprawdę musisz zmienić domyślną, na przykład przy testach S1:
 
 ```yaml
 wmbus_radio:
@@ -123,22 +131,21 @@ wmbus_radio:
   frequency: 868.36
 ```
 
-Jeżeli poprawny telegram S1 zostanie odebrany, zostanie przekazany do MQTT tak jak inne zweryfikowane telegramy wM-Bus. Dekodowanie po stronie backendu nadal zależy od typu urządzenia, drivera i klucza szyfrowania.
+Poprawnie odebrana wiadomość S1 trafia do MQTT tak samo jak T1 i C1. To, czy dodatek ją odczyta,
+zależy od typu licznika, drivera i klucza.
 
-## 4. Topiki MQTT: nie składaj ich ręcznie
+## 4. Tematy MQTT: nie wpisuj ich ręcznie
 
-Przeczytaj:
+Opis wszystkich opcji jest w [referencji konfiguracji](CONFIG_REFERENCE_MINIMAL_PL.md).
 
-- [`docs/CONFIG_REFERENCE_MINIMAL_PL.md`](CONFIG_REFERENCE_MINIMAL_PL.md)
-
-Zalecana konfiguracja:
+Wystarczy nadać płytce nazwę:
 
 ```yaml
 wmbus_radio:
   topic_name: "xiao_s3"
 ```
 
-To tworzy topiki:
+Z niej powstają tematy MQTT:
 
 ```text
 wmbus/xiao_s3/telegram
@@ -148,39 +155,37 @@ wmbus/xiao_s3/diag/meter_snapshot
 wmbus/xiao_s3/diag/boot
 ```
 
-Jeśli `topic_name` nie jest podany, używany jest `esphome.name`.
+Bez `topic_name` płytka użyje swojej nazwy z ESPHome (`esphome.name`).
 
-Stare ręczne ustawienia typu `telegram_topic` i `diagnostic_topic` nadal działają, ale nie powinny być używane w nowych konfiguracjach, chyba że naprawdę tego potrzebujesz.
+Starsze opcje `telegram_topic` i `diagnostic_topic` nadal działają, ale w nowych konfiguracjach
+lepiej ich nie używać.
 
-## 5. Wgraj ESP i najpierw sprawdź tylko warstwę RF/MQTT
+## 5. Wgraj płytkę i najpierw sprawdź, czy słyszy
 
-Zanim skonfigurujesz liczniki w backendzie, udowodnij, że odbiornik ESP działa.
+Zanim zaczniesz dodawać liczniki w dodatku, upewnij się, że płytka działa.
 
-Sprawdź, czy MQTT dostaje telegramy na:
-
-```text
-wmbus/<device>/telegram
-```
-
-Sprawdź diagnostykę:
+Czy do MQTT przychodzą wiadomości na:
 
 ```text
-wmbus/<device>/diag/boot
-wmbus/<device>/diag/summary
-wmbus/<device>/diag/summary_15min
-wmbus/<device>/diag/meter_snapshot
+wmbus/<nazwa_płytki>/telegram
 ```
 
-Nie debuguj kluczy AES, driverów liczników ani encji Home Assistant, dopóki nie wiesz, że RF/MQTT działa.
+Czy przychodzi diagnostyka:
 
-## 6. Zrozum diagnostykę
+```text
+wmbus/<nazwa_płytki>/diag/boot
+wmbus/<nazwa_płytki>/diag/summary
+wmbus/<nazwa_płytki>/diag/summary_15min
+wmbus/<nazwa_płytki>/diag/meter_snapshot
+```
 
-Przeczytaj:
+Dopóki płytka nic nie przysyła, nie szukaj problemu w kluczach AES, driverach ani encjach.
 
-- [`DIAGNOSTIC_PL.md`](DIAGNOSTIC_PL.md)
-- [`docs/DIAGNOSTICS_QUICK_REFERENCE_PL.md`](DIAGNOSTICS_QUICK_REFERENCE_PL.md)
+## 6. Diagnostyka
 
-Dla normalnego użytkownika:
+Opis: [diagnostyka](DIAGNOSTIC_PL.md) i [szybka ściąga](DIAGNOSTICS_QUICK_REFERENCE_PL.md).
+
+Na co dzień:
 
 ```yaml
 diagnostic_mode: normal
@@ -188,91 +193,82 @@ diagnostic_mode: normal
 
 To daje:
 
-- globalne summary,
-- summary 15-minutowe,
-- `meter_snapshot` dla `highlight_meters`,
-- sugestie RF, jeśli preset je włącza.
+- zbiorcze podsumowanie odbioru,
+- podsumowanie z ostatnich 15 minut,
+- statystyki dla liczników z `highlight_meters`,
+- podpowiedzi, co poprawić w odbiorze.
 
-`debug` albo `dev` używaj tylko do krótkich testów. Nie trzymaj pełnej diagnostyki developerskiej cały czas.
+`debug` i `dev` włączaj tylko na krótkie testy. Na co dzień nie są potrzebne, a wysyłają dużo
+więcej danych.
 
-## 7. Jeśli coś nie działa, idź ścieżką troubleshooting
+## 7. Jeśli coś nie działa
 
-Przeczytaj:
+Zacznij od tabeli objawów w [rozwiązywaniu problemów](TROUBLESHOOTING_PL.md).
 
-- [`TROUBLESHOOTING_PL.md`](TROUBLESHOOTING_PL.md)
+W skrócie, po kolei:
 
-Krótka wersja:
-
-1. Czy cokolwiek publikuje się na `wmbus/<device>/telegram`?
-2. Co mówi `diag/boot`?
+1. Czy cokolwiek przychodzi na `wmbus/<nazwa_płytki>/telegram`?
+2. Co mówi `diag/boot`, czyli raport płytki po starcie?
 3. Co mówi `diag/summary`?
-4. Czy ważne liczniki widać w `meter_snapshot`?
-5. Czy dropy są losowe, CRC, false-start-like czy związane z trybem?
-6. Dopiero po potwierdzeniu RF/MQTT debuguj backend.
+4. Czy Twoje liczniki są w `meter_snapshot`?
+5. Czy wiadomości giną losowo, z błędem sumy kontrolnej (CRC), czy tylko w jednym trybie?
+6. Dopiero gdy płytka działa, szukaj problemu w dodatku.
 
-## 8. Skonfiguruj backend
+## 8. Dodatek
 
-To repozytorium jest tylko odbiornikiem RF ESP.
-
-Do dekodowania i Home Assistant MQTT Discovery użyj bridge backendowego:
+To repozytorium to tylko oprogramowanie płytki. Liczniki odczytuje dodatek do Home Assistant:
 
 - <https://github.com/Kustonium/homeassistant-wmbus-mqtt-bridge>
 
-Backend powinien subskrybować:
+Dodatek słucha tematu:
 
 ```text
 wmbus/+/telegram
 ```
 
-ID liczników, drivery, klucze AES, JSON i Home Assistant Discovery należą do backendu, nie do komponentu ESP.
+Numery liczników, drivery, klucze AES i encje ustawia się w dodatku, nie w płytce.
 
-## 9. Czytaj głębiej tylko wtedy, gdy trzeba
+## 9. Gdzie szukać dalej
 
-Używaj tych plików zależnie od pytania:
-
-| Pytanie | Plik |
+| Pytanie | Dokument |
 |---|---|
-| Jaką płytkę/radio wybrać? | [`CHIP_SELECTION_PL.md`](CHIP_SELECTION_PL.md) |
-| Jak działa diagnostyka? | [`DIAGNOSTIC_PL.md`](DIAGNOSTIC_PL.md) |
-| Co znaczą dropy/CRC/interwały? | [`TROUBLESHOOTING_PL.md`](TROUBLESHOOTING_PL.md) |
-| Jak wewnętrznie działa RX pipeline? | [`docs/RX_PIPELINE_PL.md`](RX_PIPELINE_PL.md) |
-| Jakie są minimalne opcje YAML? | [`docs/CONFIG_REFERENCE_MINIMAL_PL.md`](CONFIG_REFERENCE_MINIMAL_PL.md) |
-| Jakie są opcje radiowe? | [`docs/RADIO_OPTIONS_MINIMAL_PL.md`](RADIO_OPTIONS_MINIMAL_PL.md) |
-| Co zmieniło się w release? | [GitHub Releases](https://github.com/Kustonium/esphome-wmbus-bridge-rawonly/releases) |
-| Jak SX1262 wypada względem SX1276? | [`BENCHMARKS_PL.md`](BENCHMARKS_PL.md) |
-| Które radio kupić i które do S1? | [`CHIP_SELECTION_PL.md`](CHIP_SELECTION_PL.md) |
-| Jaki jest zakres projektu/supportu? | [`SUPPORT_PL.md`](../SUPPORT_PL.md) |
+| Jaką płytkę wybrać? Która nadaje się do S1? | [wybór układu radiowego](CHIP_SELECTION_PL.md) |
+| Jak działa diagnostyka? | [diagnostyka](DIAGNOSTIC_PL.md) |
+| Co znaczą straty, błędy CRC, odstępy między wiadomościami? | [rozwiązywanie problemów](TROUBLESHOOTING_PL.md) |
+| Co dzieje się z wiadomością od radia do MQTT? | [tor RX](RX_PIPELINE_PL.md) |
+| Jakie są opcje w pliku? | [referencja konfiguracji](CONFIG_REFERENCE_MINIMAL_PL.md) |
+| Jakie są opcje radia? | [opcje radiowe](RADIO_OPTIONS_MINIMAL_PL.md) |
+| Co się zmieniło w nowej wersji? | [GitHub Releases](https://github.com/Kustonium/esphome-wmbus-bridge-rawonly/releases) |
+| Jak wypadają płytki w porównaniu? | [pomiary](BENCHMARKS_PL.md) |
+| W czym projekt pomaga, a w czym nie? | [wsparcie](../SUPPORT_PL.md) |
 
 ## 10. Gdzie pytać
 
-Używaj:
+- **Issues** w tym repozytorium: powtarzalne błędy płytki.
+- **Discussions** w tym repozytorium: pytania, testy sprzętu, działające pliki, wyniki odbioru.
+- Issues w repozytorium dodatku: problemy z odczytem liczników, driverami, kluczami AES, encjami.
 
-- **Issues** dla odtwarzalnych błędów w komponencie ESP.
-- **Discussions** dla pytań, testów sprzętu, działających YAML-i, wyników RF, raportów korekty częstotliwości.
-- Issues w repo backendu dla problemów z dekodowaniem, driverami liczników, kluczami AES, JSON albo Home Assistant Discovery.
+Pytając o pomoc, podaj:
 
-Przed pytaniem o pomoc podaj:
-
-- model płytki,
-- typ radia,
-- YAML bez sekretów,
+- model płytki i układ radiowy,
+- plik YAML bez haseł,
 - wersję ESPHome,
-- pełny log startowy,
-- 2-5 minut logu działania,
-- nazwy topików MQTT,
-- `diag/boot`, `summary` i `meter_snapshot`, jeśli są dostępne.
+- cały log od startu płytki,
+- 2–5 minut logu z pracy,
+- nazwy tematów MQTT,
+- `diag/boot`, `summary` i `meter_snapshot`, jeśli je masz.
 
-Nie ma logów — nie ma supportu.
+Bez logów nie da się pomóc.
 
-## 11. Najkrótsza ścieżka
+## 11. Najkrótsza droga
 
 ```text
-1. Przeczytaj START_HERE_PL.md.
-2. Wybierz płytkę w CHIP_SELECTION_PL.md.
-3. Skopiuj pasujący YAML z examples/.
-4. Użyj diagnostic_mode: normal.
-5. Potwierdź telegramy w MQTT.
-6. Potwierdź diagnostykę.
-7. Skonfiguruj backend bridge.
-8. Dopiero potem debuguj drivery/AES/encje Home Assistant.
+1. Przeczytaj ten plik.
+2. Wybierz płytkę (CHIP_SELECTION_PL.md).
+3. Skopiuj gotowy plik z examples/.
+4. Zostaw diagnostic_mode: normal.
+5. Sprawdź, czy wiadomości przychodzą do MQTT.
+6. Sprawdź diagnostykę.
+7. Zainstaluj i skonfiguruj dodatek.
+8. Dopiero potem szukaj problemów z driverami, kluczami AES i encjami.
 ```

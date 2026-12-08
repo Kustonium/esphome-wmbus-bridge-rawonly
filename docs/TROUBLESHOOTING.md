@@ -1,10 +1,60 @@
-# TROUBLESHOOTING.md
+# Troubleshooting by symptom
 
 [Polska wersja](TROUBLESHOOTING_PL.md)
 
-Symptom-based troubleshooting for `wmbus_radio`.
+Start with the table below and find your symptom. Sections marked "advanced" assume you read the
+board's diagnostics (described in [`DIAGNOSTIC.md`](DIAGNOSTIC.md)); if you don't, you can skip them.
 
-## Golden rule
+## Start from the symptom
+
+| What you see | Where to look |
+|---|---|
+| The board receives nothing: no `Have data` lines in the log | [§12](#12-radio-is-active-but-there-are-no-have-data-lines); LR1121 board: [§16](#16-lr1121-board-looks-dead-or-s1-is-worse-than-expected); S1 mode: [§10](#10-s1-mode-receives-nothing) |
+| One meter never shows up, the others do | [One meter never shows up](#one-meter-never-shows-up-the-others-do) |
+| A meter comes and goes, or one board hears it and another does not | [§19](#19-a-weak-meter-comes-and-goes-or-one-board-hears-it-and-another-does-not) |
+| The meter is in the add-on, but without a value | the meter encrypts, you need the AES key: [quick start, step 4](QUICKSTART.md#4-add-your-meters) |
+| The board receives, the add-on sees nothing | [§15](#15-mqtt-is-down-but-radio-should-still-work) |
+| Few frames, and all of them at a similar signal level | [§13](#13-frames-arrive-but-few-of-them---and-every-rssi-sits-in-a-narrow-band) |
+| A long telegram (e.g. a 3-phase electricity meter) does not come through | [§6](#6-truncated-is-high) |
+| The board reboots every 15 minutes | [§17](#17-the-board-reboots-every-15-minutes) |
+| `task stack overflow` in the log | [§14](#14-task-stack-overflow-in-logs-xiao-and-similar-boards) |
+| The add-on says "no timestamp" | [§18](#18-add-on-says-no-timestamp-for-a-board-that-has-time-configured) |
+| Suddenly every C1 frame fails CRC | [§20](#20-suddenly-almost-every-c1-frame-fails-crc-on-every-meter-at-once-advanced) |
+
+## Which chip does my board have
+
+Simplest: find the `radio_type:` line in the board YAML. Or use the table:
+
+| Board | Chip |
+|---|---|
+| XIAO ESP32-S3 + Wio-SX1262, Heltec WiFi LoRa 32 V3 / V4 / V4-R8, LilyGO T-Beam with SX1262 | `SX1262` |
+| Heltec V2, LilyGO T3 | `SX1276` |
+| Waveshare ESP32-S3-LR1121 | `LR1121` |
+| ESP32 with a CC1101 module | `CC1101` |
+
+## One meter never shows up, the others do
+
+First check whether the board hears it at all: in the add-on, **OPEN WEB UI** → **Received / Search**,
+type the meter's display reading into **Filter by value**.
+
+Causes, most common first:
+
+1. **The meter sends in C1 mode and the board listens to T1 only.** True for some meters, e.g. some
+   Techem. In the board YAML change `listen_mode: t1` to `listen_mode: both` and **Install** again.
+   On `SX1262`, `LR1121` and `SX1276`, `both` no longer costs T1 reception ([§7](#7-both-works-but-t1-got-much-worse-advanced)).
+2. **The signal is too weak**, usually a basement or several floors of concrete in the way. Put the
+   antenna higher, away from cables, and move it a few centimetres at a time ([§19](#19-a-weak-meter-comes-and-goes-or-one-board-hears-it-and-another-does-not)). If that
+   is not enough, a second board closer to the meter: [ESP-NOW bridge](../examples/repeater-espnow/README.md).
+3. **The meter is just quiet.** Many meters do not send at night or at weekends, some send rarely.
+   Give the board at least a day.
+4. **The meter is listed, but without a value:** it encrypts, you need the AES key.
+
+How you know it works: the meter shows up in the **Received** view and keeps coming back.
+
+## Golden rule (advanced)
+
+The items below are the MQTT topics `wmbus/<topic_name>/diag/...` and the `DIAG` lines in the board
+log; [`DIAGNOSTIC.md`](DIAGNOSTIC.md) describes them.
 
 Read diagnostics in this order:
 
@@ -18,7 +68,7 @@ Read diagnostics in this order:
 
 If you skip `meter_window`, you can fool yourself. If you skip `suggestion` and `busy_ether_changed`, you can also miss what the repo is already telling you about why SX1276 changed behaviour.
 
-## 1. `summary` looks good, but the meter is still missing packets
+## 1. `summary` looks good, but the meter is still missing packets (advanced)
 
 Most likely causes:
 
@@ -38,7 +88,7 @@ Practical conclusion:
 
 A clean `summary` does **not** prove good real reception. Trust `meter_window` first.
 
-## 2. `drop_pct` is low, but real results are bad
+## 2. `drop_pct` is low, but real results are bad (advanced)
 
 Most likely on `SX1276` with `adaptive`.
 
@@ -52,9 +102,9 @@ What to do:
 
 - look at `meter_window`,
 - compare with `listen_mode: t1` instead of `both`,
-- keep `sx1276_busy_ether_mode: adaptive` unless you have evidence the environment is calm.
+- keep `sx1276_busy_ether_mode` at the default `normal`; `adaptive` only for measured overload ([§8](#8-which-sx1276_busy_ether_mode-should-i-use-advanced)).
 
-## 3. `meter_window.win_avg_interval_s` is much larger than expected
+## 3. `meter_window.win_avg_interval_s` is much larger than expected (advanced)
 
 This is one of the strongest signs of real packet loss.
 
@@ -72,7 +122,7 @@ Most likely causes:
 - `both` overhead,
 - `SX1276` limit under time pressure.
 
-## 4. Many `false_start_like`, `probe_start_aborted`, or `preamble_read_failed`
+## 4. Many `false_start_like`, `probe_start_aborted`, or `preamble_read_failed` (advanced)
 
 Most likely causes:
 
@@ -89,7 +139,7 @@ What to do:
 - focus on `meter_window` for highlighted meters,
 - compare day vs night.
 
-## 5. High `dll_crc_failed` with decent RSSI
+## 5. High `dll_crc_failed` with decent RSSI (advanced)
 
 This usually points to:
 
@@ -107,37 +157,35 @@ What to check:
 
 ## 6. `truncated` is high
 
-This usually means the frame tail is not being read cleanly.
+A message from a meter arrives incomplete: the board loses its end. Most often this hits meters
+that send long messages, for example three-phase electricity meters.
 
-Possible causes:
+If you have an SX1262 board and it is one long meter, set `long_gfsk_packets: true` in the file
+(more in the [quick start](QUICKSTART.md#not-working)).
 
-- collisions near frame end,
-- FIFO / RX pressure,
-- weak signal tail,
-- heavy time pressure in a busy environment.
+Other possible causes:
 
-What to check:
+- another transmitter drowns out the end of the message,
+- the board cannot keep up with very many meters at once,
+- the signal fades towards the end of the message.
 
-- `truncated` events with `want`, `got`, `raw_got`,
-- whether the issue is specific to one large/frequent meter,
-- whether the issue worsens during the day.
+For those who read diagnostics: `truncated` events have the fields `want` (how many bytes should
+have arrived), `got` and `raw_got` (how many did). Check whether it is one large or frequent
+meter, and whether it is worse in the daytime than at night.
 
-## 7. `both` works, but T1 got much worse
+## 7. `both` works, but T1 got much worse (advanced)
 
-That is expected in many real environments.
+Since the sync-word fix (2026-09-30) `both` has no measurable T1 cost on `SX1262`, `LR1121` and
+`SX1276` ([choosing a radio chip](CHIP_SELECTION.md)). Older results in which `both` clearly hurt
+T1 came from a bug that this fix removed.
 
-Why:
+If T1 is still worse in `both`:
 
-- `both` adds switching overhead even when actual C1 traffic is low,
-- the cost is especially painful on `SX1276`.
+- check that the board runs current firmware,
+- compare with `listen_mode: t1` over the same hours and the same kind of day,
+- on `CC1101` the cost of `both` has not been re-measured since the fix.
 
-What to do:
-
-- first compare with `listen_mode: t1`,
-- if you need reliable mixed mode, use two devices,
-- on one device, prefer `SX1262` over `SX1276`.
-
-## 8. Which `sx1276_busy_ether_mode` should I use?
+## 8. Which `sx1276_busy_ether_mode` should I use? (advanced)
 
 Stay on the default:
 
@@ -171,7 +219,7 @@ counted as dropped are no longer attempted at all.
 
 `aggressive` is a deliberate test setting, not a daily one.
 
-## 9. I need a sane diagnostic profile
+## 9. I need a sane diagnostic profile (advanced)
 
 Typical safe profile:
 
@@ -190,58 +238,64 @@ sx1276_busy_ether_mode: adaptive
 
 ## 10. S1 mode receives nothing
 
-First check the expectation: `listen_mode: s1` is a dedicated S1-only RF profile. It is not part of `both`.
+First check that the board listens to S1: the file must contain `listen_mode: s1`. S1 is a
+separate mode and `both` does not include it.
 
-Default frequencies:
+The frequency is set automatically from the mode:
 
-- `t1`, `c1`, `both` -> `868.950 MHz`
-- `s1` -> `868.300 MHz`
+- `t1`, `c1`, `both`: `868.950 MHz`
+- `s1`: `868.300 MHz`
 
-If you are testing devices that may use a shifted S-mode frequency, override it explicitly:
+Some S1 devices send on a slightly different frequency. Then enter it by hand:
 
 ```yaml
 listen_mode: s1
 frequency: 868.36
 ```
 
-If valid S1 telegrams are received, they are forwarded to MQTT like T1/C1 telegrams. If nothing appears at all, likely causes are:
+A correctly received S1 message goes to MQTT just like T1 and C1. If nothing arrives at all,
+possible causes are:
 
-- the device is not standard passive S1,
-- the device uses a proprietary or polling-based system,
-- the actual frequency is different,
-- the device transmits very rarely,
-- the antenna/location is poor.
+- the device does not send on its own in plain S1,
+- the device works in a closed system or only answers when asked,
+- it sends on a different frequency,
+- it sends very rarely,
+- the antenna is weak or in a bad place.
 
-Do not debug meter drivers or AES keys until the ESP publishes valid telegrams to MQTT.
+As long as the board sends no S1 messages to MQTT, do not look for the problem in drivers or AES
+keys.
 
-## 11. The shortest decision path
+## 11. The shortest decision path (advanced)
 
 - use `SX1262` if reliability matters,
 - use `SX1276` only when the environment is easier or the traffic is slower,
 - do not trust `summary` alone,
-- for mixed T1/C1 environments, two dedicated devices beat one `both` setup.
+- with T1 and C1 meters, one device in `both` is enough (on `SX1262`, `LR1121`, `SX1276`).
 
 ## 12. Radio is active, but there are no `Have data` lines
 
-Do not start with MQTT or the backend.
-
-First check whether the ESP sees any radio frames locally:
+If the board log has no line:
 
 ```text
-Have data / odebrano dane (...)
+Have data (...)
 ```
 
-If this line is missing, the problem is still in the RF / board configuration layer.
+(with `log_language: pl`: `Odebrano dane (...)`) the board hears nothing. Then MQTT and the add-on do not matter: the problem is in the board,
+its file or the antenna.
 
-For `SX1262`, read the boot sanity report. On TCXO-based boards such as Heltec WiFi LoRa 32 V4, missing:
+First check that you pasted the file meant for your board. A file for another board can flash
+and start, and the board will still be deaf.
+
+SX1262 boards: right after start the board writes to the log what it checked; read it. On boards
+with a TCXO oscillator, such as the Heltec WiFi LoRa 32 V4, without:
 
 ```yaml
 has_tcxo: true
 ```
 
-can still allow the radio to initialize and print `Radio active`, but RX may be completely silent.
+the radio starts and prints `Radio active`, but may hear nothing.
 
-Also check board-level options:
+Also check the board's hardware settings:
 
 ```yaml
 dio2_rf_switch: true
@@ -249,21 +303,27 @@ long_gfsk_packets: true
 rx_gain: boosted
 ```
 
-For boards with an external FEM, also check the `fem_*` pins, and for modules that gate the antenna path, `rf_sw_pin` (see section 13). `dio2_rf_switch` only selects the TX/RX direction and does not replace that gate.
+Boards with an extra amplifier (Heltec V4) need the `fem_*` pins. Modules with an antenna path
+gate (XIAO ESP32-S3 + Wio-SX1262) need `rf_sw_pin` (see section 13). `dio2_rf_switch` only switches
+between sending and receiving; it does not replace that gate.
 
-For `SX1276`, normal boards do not need `tcxo_pin`. TCXO variants, for example LILYGO T3 V3.0 TCXO OLED LoRa32, need an explicit TCXO enable pin:
+SX1276 boards: ordinary ones do not need `tcxo_pin`. TCXO versions, for example LILYGO T3 V3.0
+TCXO OLED LoRa32, do:
 
 ```yaml
 tcxo_pin: GPIO12
 ```
 
-The component does not detect board wiring. Check the schematic or vendor documentation.
+The board cannot tell by itself how it is wired. If you write the file yourself, check the
+schematic or the vendor documentation.
 
 ## 13. Frames arrive, but few of them - and every RSSI sits in a narrow band
 
-This one is deceptive because nothing looks broken. Frames decode, `dropped` is low, `DIAG hint` reports `GOOD`. There are just a handful of meters instead of dozens.
+This one is deceptive because nothing looks broken. Messages arrive correct, diagnostics says
+`GOOD`. There are just a handful of meters instead of dozens.
 
-What settles it is the **RSSI distribution, not the frame count**.
+What settles it is **the signal strength (RSSI) of the meters heard, not their number**. RSSI is
+given in dBm: the closer to zero, the stronger; −60 is a very strong signal, −100 a very weak one.
 
 Collect fifteen minutes and compare the strongest reading with the weakest:
 
@@ -272,7 +332,10 @@ Collect fifteen minutes and compare the strongest reading with the weakest:
 -58, -64, -71, -76, -80, -87 dBm      → 29 dB spread, healthy path
 ```
 
-SX1262 sensitivity at 100 kbps is on the order of -105 dBm. A narrow band glued to that floor does **not** mean there are few meters nearby - if that were so, the values would be scattered. It means only what barely clears the threshold is audible, and everything below vanishes without trace. That is the fingerprint of a receiver truncated by sensitivity.
+An SX1262 hears signals down to about −105 dBm. If all readings sit close together just above that
+limit, it does **not** mean there are few meters nearby: then the signals would vary, strong and
+weak. It means the board hears much worse than it should. Only the meters that barely get through
+are heard, and all the rest vanish without trace.
 
 Check in this order:
 
@@ -285,7 +348,7 @@ Check in this order:
    The boot log states whether it is driven:
 
    ```text
-   RF switch gate / bramka przelacznika RF: driven high (rf_sw_pin) / sterowana
+   RF switch gate: driven high (rf_sw_pin)
    ```
 
    `not configured` on a board that needs it is your answer.
@@ -305,15 +368,21 @@ Check in this order:
 
 3. **FEM pins**, if the board has an external front end (Heltec V4: `fem_ctrl_pin`, `fem_en_pin`, `fem_pa_pin`).
 
-4. **The antenna** - connector, pigtail, band. Check this after the above, not before.
+4. **The antenna**: the connector, the cable to the antenna, whether the antenna is for 868 MHz.
+   Check it after the points above, not before.
 
-The control measurement after a fix is `meter_window.win_avg_interval_s` for a known meter: equal to the real transmit interval means no transmissions are being missed (see section 3).
+After the fix: there should be clearly more meters in the add-on's **Received** view, and their
+signals should vary. For those who read diagnostics: `meter_window.win_avg_interval_s` of a known
+meter equal to its real sending interval means the board is not losing messages (section 3).
 
 ## 14. `task stack overflow` in logs (XIAO and similar boards)
 
-Symptom: a panic / FreeRTOS message like `Task stack overflow` appears in the serial log, typically after enabling heavier diagnostics or after upgrading to a build with more counters.
+Symptom: the board restarts, and the USB log shows a message like `Task stack overflow`. It
+usually starts after turning on richer diagnostics or after an update.
 
-The `wmbus_radio` receiver runs in its own RTOS task (separate from ESPHome's main loop), so ESPHome's `loop_task_stack_size` does not change it. Some smaller boards — XIAO ESP32-S3 in particular — can run fine on older builds and then overflow this task on a newer build with more diagnostics.
+Radio reception runs as a separate task with its own small working memory (the stack). ESPHome's
+`loop_task_stack_size` setting does not change it. On smaller boards, especially the XIAO ESP32-S3,
+an older version could fit and a newer one, with more diagnostics, no longer does.
 
 YAML option:
 
@@ -322,60 +391,68 @@ wmbus_radio:
   receiver_task_stack_size: 4096
 ```
 
-Default is `3072` bytes. Allowed range is `2048..16384`. If you see a stack overflow on XIAO or another small board, try `4096`, then `6144`, then `8192` — increase only as far as needed.
+Default `3072` bytes, allowed from `2048` to `16384`. Try `4096`, `6144`, `8192` in turn and stop at
+the first value at which the restarts stop.
 
 ## 15. MQTT is down, but radio should still work
 
-MQTT problems are transport problems, not proof of RF failure.
+A problem with MQTT is a problem with sending, not with the radio.
 
-If the broker is unavailable, credentials are wrong, the remote broker is unreachable, or TLS negotiation fails, ESPHome's MQTT client may log errors. `wmbus_radio` should still continue RX and local logging.
+If the broker is off, the password is wrong, the remote broker is unreachable or the encrypted
+connection (TLS) fails, ESPHome logs MQTT errors. The board still keeps listening to the radio and
+writes the messages it hears to the log (`Have data` lines).
 
-Expected behavior:
+By default the messages from the outage are **lost**. When MQTT comes back, the board reports how
+many:
 
 ```text
-Have data / odebrano dane (...)
-MQTT unavailable / MQTT niedostepny: skip telegram publish ... radio reception continues
+MQTT back after 42 s - 18 frame(s) not published (mqtt_buffer_size: 0)
 ```
 
-TLS, certificates, fingerprints and remote broker details belong to ESPHome's standard `mqtt:` section. They are not configured in `wmbus_radio`.
+To keep them in memory and send them once MQTT is back, set `mqtt_buffer_size`
+([MQTT buffer](BUFFER_QOS_TIMESTAMP.md#1-ram-buffer-mqtt_buffer_size)).
 
-If local `Have data` lines are visible but the backend receives nothing, debug MQTT first. If there are no `Have data` lines, debug radio/board configuration first.
+TLS, certificates and the remote broker address are set in ESPHome's ordinary `mqtt:` section, not
+in `wmbus_radio`.
+
+`Have data` lines are there, but the add-on gets nothing: look for the problem in MQTT (details in
+Secrets, whether Mosquitto is running). No `Have data` lines: look at the board
+([section 12](#12-radio-is-active-but-there-are-no-have-data-lines)).
 
 ## 16. LR1121 board looks dead, or S1 is worse than expected
 
 Three failures on this board produce silence with no error at all, so check them
 before suspecting the driver:
 
-- **Wrong u.FL socket.** The Waveshare HF board has more than one: the ESP32 WiFi
-  front end, the LR1121 2.4 GHz port, and the sub-GHz path through the RF switch.
-  Only the last one receives wM-Bus.
-- **No console output.** There is no USB-serial bridge on the board — the USB-C
-  goes straight to the ESP32-S3 native USB pins. `logger:` needs
-  `hardware_uart: USB_SERIAL_JTAG`.
-- **`tcxo_voltage: 1.8v`.** The chip then reports `HF_XOSC_START` and never
-  reaches the receive path. Use `3.0v`; that value is measured on this board.
+- **Antenna in the wrong socket.** The Waveshare HF board has several small antenna sockets (u.FL):
+  for WiFi, for the LR1121's 2.4 GHz band and for the band below 1 GHz. Meters are heard only on
+  the last one.
+- **Empty USB log.** The USB-C socket goes straight to the ESP32-S3, with no extra chip. For the log
+  to work, the file must have `logger:` with `hardware_uart: USB_SERIAL_JTAG`.
+- **`tcxo_voltage: 1.8v`.** The radio then reports the `HF_XOSC_START` error and receives nothing.
+  Set `3.0v`; that value was measured on this board.
 
-`HF_XOSC_START` alone in the boot log is **not** a fault. It latches when the chip
-enters `STDBY_XOSC`; if the calibration lines afterwards read
-`XOSC=0x0020 IMAGE=0x0000 ALL=0x0000`, the radio is fine and the driver says so.
+`HF_XOSC_START` alone in the boot log is **not** a fault: it usually shows up at start. If right
+after it there is a line `XOSC=0x0020 IMAGE=0x0000 ALL=0x0000`, the radio is fine, and the board
+says so itself.
 
-Frames arriving but truncated: raise `payload_length` — NES frames are 245 raw
-bytes, so `255` is the working value.
+Messages arrive, but cut short: set `payload_length: 255`. NES meters send 245 bytes, and a smaller
+value cuts them.
 
-For S1 specifically: on a clean signal `LR1121`, `SX1276` and `SX1262` are within
-about 1 dB, so weak S1 reception is mostly the antenna and its place. On real
-meters `SX1276` still catches more because it tolerates off-spec transmitters;
-`CC1101` is about 5 dB weaker. See [`CHIP_SELECTION.md`](CHIP_SELECTION.md#s1-is-a-separate-question).
+For S1: on a clean test signal `LR1121`, `SX1276` and `SX1262` hear almost the same (about 1 dB
+apart), so weak S1 reception is mostly the antenna and its place. On real meters `SX1276` catches
+more, because it copes better with transmitters that stray from the standard. `CC1101` hears
+weaker, by about 5 dB. See [`CHIP_SELECTION.md`](CHIP_SELECTION.md#s1-is-a-separate-question).
 
 ## 17. The board reboots every 15 minutes
 
-Symptom: reception works, then stops and starts again on a regular cycle. Uptime
-never passes a quarter of an hour, and counters that reset at boot look absurd.
+Symptom: reception works, then breaks off every quarter of an hour and starts again. The board's
+uptime never passes 15 minutes, and statistics counted from start look odd.
 
-Cause, if the YAML has a bare `api:` and the board publishes over MQTT: ESPHome
-defaults to `api.reboot_timeout: 15min`, and that timer restarts the device when
-no Native API *client* is connected. A standalone MQTT receiver normally has no
-such client, so it restarts forever.
+Cause, if the file has a bare `api:` and the board sends over MQTT: by default ESPHome restarts the
+board if Home Assistant does not connect to it over the ESPHome API for 15 minutes
+(`api.reboot_timeout: 15min`). A board that sends over MQTT usually has no such connection, so it
+restarts forever.
 
 Fix — every example in this repo now ships it:
 
@@ -384,10 +461,10 @@ api:
   reboot_timeout: 0s
 ```
 
-`api:` stays, so Native API and `time: platform: homeassistant` keep working;
-only the watchdog is disabled.
+`api:` stays, so the ESPHome API and `time: platform: homeassistant` keep working; only this
+automatic restart is switched off.
 
-How to confirm rather than assume: with the RX metadata topic enabled, read
+For those who read diagnostics, how to confirm it: with the RX metadata topic enabled, read
 `boot_id` and `seq` from `wmbus/<topic_name>/rx`. A board that is restarting
 shows a new `boot_id` roughly every 900 s; a healthy one keeps one `boot_id`
 while `seq` rises across the 15- and 30-minute marks. Measured here on
@@ -400,21 +477,18 @@ Do not change it as part of this fix.
 ## 18. Add-on says "no timestamp" for a board that has `time:` configured
 
 Symptom: the add-on's diagnostics panel shows **`ESP clock: no timestamp`**
-for a board whose YAML clearly has a `time:` block, so the firmware "has
-time compiled in". The panel is not wrong - it counts frames that arrived
-carrying the `received_at` field, and this board is publishing `/rx` without
+for a board that has a `time:` block in its file. The panel is telling the truth: it counts
+messages with the `received_at` field (the time of reception), and this board sends them without
 it.
 
-Root cause is almost always the same: the YAML uses `time: - platform:
-homeassistant` **alone**, and the Native API is not connected. That platform
-gets the clock from HA over the API, so if the ESPHome integration has not
-paired the device (or the API dropped) the system clock stays at the epoch.
-The firmware then refuses to stamp frames with something older than
-2020-09-13 - a stamp of 1970 is worse than no stamp at all, so the field is
-omitted entirely.
+The cause is almost always the same: the file has **only** `time: - platform: homeassistant`, and
+the board is not connected to Home Assistant over the ESPHome API. That platform takes the time from
+Home Assistant over exactly that connection. If the board is not added in the ESPHome integration
+(or the connection dropped), the board's clock stays at 1970. The board does not add a time older
+than 2020-09-13, because a date of 1970 is worse than none, so the field is left out entirely.
 
-Fix: list SNTP first, HA time as a fallback. SNTP works from WiFi alone,
-independent of whether HA sees the board.
+Fix: add SNTP, time from the internet, as the first source, and Home Assistant time as the backup.
+SNTP needs only WiFi, whether or not Home Assistant sees the board.
 
 ```yaml
 time:
@@ -427,17 +501,17 @@ time:
     id: ha_time
 ```
 
-After rebuild and reflash, expect **`ESP clock: partly stamped`** for one
-add-on session: the radio always starts faster than NTP answers, so the
-first few frames go out unstamped and stay in the session counter until it
-resets. On the next add-on restart (with SNTP already running on the board)
-you should see `synced`.
+After flashing the new version, the add-on shows **`ESP clock: partly stamped`** for a while. The
+radio starts faster than the time arrives from the internet, so the first few messages have no
+time, and the add-on remembers them until it restarts. After the add-on restarts you should see
+`synced`.
 
 ## 19. A weak meter comes and goes, or one board hears it and another does not
 
-Before blaming the board or buying another, move the antenna. At 868 MHz the
-wavelength is 34.5 cm; a meter's signal reaches you over several paths (walls,
-floors, neighbouring buildings, windows) and they cancel every ~17 cm. Each meter
+Before blaming the board or buying another, move the antenna. A meter's signal reaches you over
+several paths at once (bounced off walls, floors, neighbouring buildings, through windows). In some
+spots these paths add up, in others they cancel out, and such spots come about every 17 cm (half
+the 868 MHz wavelength, which is 34.5 cm). Each meter
 has its own pattern of such spots, so a few centimetres can bring one meter in
 and drop another. Only weak meters notice: a meter with margin to spare still
 gets through in a cancellation spot. Weak usually means far away, but a meter a
@@ -449,8 +523,9 @@ had heard every day before.
 
 What to do:
 
-- move the antenna in steps of a few centimetres and watch the meter you care
-  about for a few transmission intervals at each spot (`meter_window`);
+- move the antenna a few centimetres at a time and at each spot watch your meter long enough for
+  it to send a few times: simplest in the add-on's **Received** view, precisely in
+  `meter_window`;
 - keep the antenna away from cables - power, USB, Ethernet - and higher rather
   than lower;
 - if two groups of meters need different spots, two receivers in two places hear
@@ -458,7 +533,7 @@ What to do:
 - when comparing two boards, put them on the same antenna in the same spot, one
   after the other. Otherwise you are comparing the spots.
 
-## 20. Suddenly almost every C1 frame fails CRC, on every meter at once
+## 20. Suddenly almost every C1 frame fails CRC, on every meter at once (advanced)
 
 Symptom: C1 reception was normal, and from one minute on every C1 frame fails
 the DLL CRC, for all meters together. `summary` shows `ok` = 0 with
@@ -485,5 +560,5 @@ What to do:
   it is the ether, otherwise this board or its surroundings;
 - check `rx_path.irq_start`: `c1a`/`c1b` still counting means C1 is heard and
   lost later, not missing;
-- if reception comes back only after a restart of the board, open an issue with
+- if reception comes back only after a restart of the board, [open an issue](https://github.com/Kustonium/esphome-wmbus-bridge-rawonly/issues) with
   the log from a few minutes before and after.
