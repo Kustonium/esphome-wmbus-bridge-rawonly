@@ -118,3 +118,5 @@ Każda płytka ma dwie wersje:
 
 - `*_clean.yaml` — minimalna praktyczna konfiguracja,
 - `*_commented.yaml` — ta sama idea z dwujęzycznymi komentarzami i wyjaśnieniami.
+
+`manifest.json` jest generowany, nie edytuj go ręcznie. Zawiera każdą opcję `wmbus_radio` (wartość domyślna, dozwolone wartości, zakres) oraz pliki `*_clean.yaml` jako gotowe zestawy płytek, dla narzędzi, które składają YAML płytki (dodatek Home Assistant). Po zmianie schematu albo któregoś `*_clean.yaml` wygeneruj go ponownie: `python3 tests/ci/export_manifest.py`. CI zgłasza błąd, gdy plik jest nieaktualny.

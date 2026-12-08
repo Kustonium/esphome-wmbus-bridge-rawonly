@@ -59,15 +59,23 @@ A valid S1 telegram is published on `wmbus/<topic_name>/telegram` just like vali
 | `cc1101_rx_bandwidth` | `CC1101` | `232khz` | public | T1/C1 receive filter: `232khz` (default since 2026-11-16, measured better than 325 kHz near the threshold, nothing lost on strong frames), `325khz` (TI AN067, also covers meters with an extreme frequency offset), `270khz`. YAML only. |
 | `sx1276_busy_ether_mode` | `SX1276` | `normal` | public | `normal`, `aggressive`, `adaptive`; increase only for **measured** overload (`fifo_overrun`/`truncated` > 0); `adaptive` aborts weak starts and costs about 12 dB of sensitivity |
 | `tcxo_pin` | `SX1276` | none | board-specific | optional TCXO-enable pin, driven HIGH before SX1276 initialization |
-| `busy_pin` | `SX1262`, `LR1121` | required | public | BUSY line; without it the driver cannot distinguish “not ready yet” from a response |
+| `busy_pin` | `SX1262`, `LR1121` | required | public | BUSY line; without it the driver cannot distinguish “not ready yet” from a response. The build stops without it on `LR1121`; on `SX1262` it is not enforced, but without it the driver does not wait for the chip, so always connect it |
 | `rf_switch` | `SX1262` | none | board-specific | force RF-switch state; use only when required by the board documentation |
 | `clear_device_errors_on_boot` | `SX1262` | `false` | advanced | clear device errors at startup; **recommended on TCXO boards**, where `XOSC_START_ERR` otherwise stays set and conveys no useful information |
 | `publish_dev_err_after_clear` | `SX1262` | `false` | advanced | publish errors read back after clearing; the only way to see them on a node receiving no frames |
 | `cc1101_allow_experimental` | `CC1101` | `false` | safety gate | required to start CC1101 |
+| `cc1101_carrier_sense` | `CC1101` | `true` | advanced | T1/C1 sync only counts with carrier sense; `false` was measured harmful (noise syncs) and is YAML only. Measurements: [CC1101 RX bench](dev/CC1101_RX_BENCH.md) |
+| `cc1101_sync_15_16` | `CC1101` | `false` | advanced | T1/C1 sync word: `false` = 16 of 16 bits must match, `true` = 15 of 16; carrier sense stays on either way. S1 always uses 15/16 |
+| `cc1101_rx_state_wait` | `CC1101` | `false` | advanced | on RX restart, wait for the chip to confirm IDLE and then RX instead of sending the strobes blind |
+| `cc1101_idle_rx_refresh` | `CC1101` | `false` | advanced | re-arm RX about every 50 ms while idle; helps one or a few meters with long quiet gaps, costs 2–3 points on strong frames with hundreds of meters |
 | `gdo0_pin`, `gdo2_pin` | `CC1101` | required | public | dual IRQ; single-IRQ CC1101 is unsupported |
 | `spi_data_rate` | all | `2000000` (2 MHz) | advanced | SPI clock for **this device**, not the whole bus. Lower it before suspecting the chip: a module on jumper wires can lose bits at 2 MHz even with a healthy 3.3 V supply. Registers may read as defaults and the radio may appear misconfigured. Check `reg_write_retries` in `CC1101 debug status`: a value above zero shows failed write-back verification |
 | `lr1121_allow_experimental` | `LR1121` | `false` | safety gate | required to start LR1121 |
 | `sx1262_tcxo_startup_ms` | `SX1262` | `1` | public | 1-20 ms the chip waits for the TCXO each time it powers it through DIO3 (only with `has_tcxo: true`). Fixed at 1 ms before 2026-09-28; Heltec's own driver uses 5 on the V4 |
+| `sx1262_stream_poll_ms` | `SX1262` | `15` | bench | only with `long_gfsk_packets: true`: how often (ms, `0`–`15`) the long-frame path reads the radio's RX pointer. `0` is the old tight loop, which lost weak frames because of SPI traffic during reception; `15` got them back (measured 2026-10-12…16) |
+| `sx1262_stream_quiet_ms` | `SX1262` | `0` | bench | only with `long_gfsk_packets: true`: keep SPI off the radio for the first N ms (`0`–`12`) after the sync word; open bench question, `0` keeps today's behaviour |
+| `sx1262_force_long_stream` | `SX1262` | `false` | bench | only with `long_gfsk_packets: true`: send every frame down the long-frame path, for benches without long frames |
+| `sx1262_regulator` | `SX1262` | `ldo` | bench | chip power regulator: `ldo` (reset default, sends nothing) or `dcdc`. Measured 2026-10-19: no difference in reception |
 | `tcxo_voltage` | `LR1121`, `SX1262` | `3.0v` | public | module TCXO voltage; SX1262 DIO3 is a regulated output, so the wrong voltage is a real TCXO risk |
 | `tcxo_startup_ticks` | `LR1121` | `3000` | advanced | TCXO startup delay in 32.768 kHz ticks (~91.6 ms) |
 | `rx_bandwidth` | `LR1121` | `234300` | advanced | RX bandwidth in Hz |

@@ -249,6 +249,7 @@ Główna dokumentacja jest w `docs/`. Przykłady są w `examples/`.
 
 Zacznij tutaj:
 
+- [`docs/QUICKSTART_PL.md`](docs/QUICKSTART_PL.md) - od zera do liczników w Home Assistant
 - [`docs/START_HERE_PL.md`](docs/START_HERE_PL.md)
 - [`docs/CONFIG_REFERENCE_MINIMAL_PL.md`](docs/CONFIG_REFERENCE_MINIMAL_PL.md)
 - [`docs/RADIO_OPTIONS_MINIMAL_PL.md`](docs/RADIO_OPTIONS_MINIMAL_PL.md)
@@ -264,8 +265,6 @@ Głębsze notatki:
 - [`docs/BENCHMARKS_PL.md`](docs/BENCHMARKS_PL.md)
 - [`docs/RX_PIPELINE_PL.md`](docs/RX_PIPELINE_PL.md)
 - Historia zmian: [GitHub Releases](https://github.com/Kustonium/esphome-wmbus-bridge-rawonly/releases)
-
-Starszy szczegółowy opis README przeniesiono do [`docs/README_FULL_PL.md`](docs/README_FULL_PL.md).
 
 ## Wsparcie
 

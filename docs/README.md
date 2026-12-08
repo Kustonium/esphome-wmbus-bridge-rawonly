@@ -2,43 +2,40 @@
 
 [Polska wersja](README_PL.md)
 
-This directory contains the project documentation. Root `README.md` is only the landing page.  
+The root [`README.md`](../README.md) is the landing page. Everything else is here.
 
-## Start here
+## I want it to work
 
-- [`START_HERE.md`](START_HERE.md)
+These three documents are enough, read in this order:
 
-## Recommended order
+1. [Quick start](QUICKSTART.md): from zero to meters in Home Assistant, without writing YAML from scratch.
+2. [Troubleshooting by symptom](TROUBLESHOOTING.md): symptom, cause, what to do.
+3. [Choosing a radio chip](CHIP_SELECTION.md): which board to buy, or why yours hears less than another.
 
-1. [`START_HERE.md`](START_HERE.md)
-2. [`CONFIG_REFERENCE_MINIMAL.md`](CONFIG_REFERENCE_MINIMAL.md)
-3. [`RADIO_OPTIONS_MINIMAL.md`](RADIO_OPTIONS_MINIMAL.md)
-4. [`DIAGNOSTIC.md`](DIAGNOSTIC.md)
-5. [`TROUBLESHOOTING.md`](TROUBLESHOOTING.md)
-6. [`CHIP_SELECTION.md`](CHIP_SELECTION.md)
-7. [`RX_PIPELINE.md`](RX_PIPELINE.md)
+## I want to understand and tune it
 
-## Reference
+- [Start here](START_HERE.md): what the project is and how to read the rest.
+- [Configuration reference](CONFIG_REFERENCE_MINIMAL.md): every YAML option and MQTT topic.
+- [Radio options](RADIO_OPTIONS_MINIMAL.md): pins and settings for each chip.
+- [Diagnostics](DIAGNOSTIC.md) and its [quick reference](DIAGNOSTICS_QUICK_REFERENCE.md).
+- [RX pipeline](RX_PIPELINE.md): what happens to a frame between the radio and MQTT.
+- [MQTT buffer, QoS and timestamp](BUFFER_QOS_TIMESTAMP.md).
+- [`on_frame` automation](ON_FRAME.md): your own code for every received frame.
+- [Benchmarks](BENCHMARKS.md): boards compared on real meters.
 
-- [`DIAGNOSTICS_QUICK_REFERENCE.md`](DIAGNOSTICS_QUICK_REFERENCE.md)
-- [`README_DIAGNOSTICS_SNIPPET.md`](README_DIAGNOSTICS_SNIPPET.md)
-- [`RADIO_OPTIONS_MINIMAL.md`](RADIO_OPTIONS_MINIMAL.md)
-- [`CONFIG_REFERENCE_MINIMAL.md`](CONFIG_REFERENCE_MINIMAL.md)
-- [`MIGRATION.md`](MIGRATION.md)
-- [`BUFFER_QOS_TIMESTAMP.md`](BUFFER_QOS_TIMESTAMP.md)
-- [`RELEASE_NOTES.md`](RELEASE_NOTES.md)
-- Release notes: [GitHub Releases](https://github.com/Kustonium/esphome-wmbus-bridge-rawonly/releases)
+## Release notes
 
-## Attribution and permissions
+- [Release notes](RELEASE_NOTES.md)
+- [GitHub Releases](https://github.com/Kustonium/esphome-wmbus-bridge-rawonly/releases)
 
-- [`ATTRIBUTION.md`](ATTRIBUTION.md)
-- [`PERMISSION.md`](PERMISSION.md)
+## Attribution and permission
 
-## Longer notes
+- [Attribution and license](ATTRIBUTION.md)
+- [Permission from the original author](PERMISSION.md)
 
-- [`README_FULL.md`](README_FULL.md)
-- [`BENCHMARKS.md`](BENCHMARKS.md)
+## Measurement notes
 
+[`dev/`](dev/README.md): options and instruments used for bench tests. Not needed for normal use.
 
 ## Documentation languages
 

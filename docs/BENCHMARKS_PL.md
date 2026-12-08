@@ -1,4 +1,4 @@
-# BENCHMARKS_PL.md
+# Pomiary: płytki porównane na prawdziwych licznikach
 
 [English version](BENCHMARKS.md)
 
@@ -106,6 +106,8 @@ To nie jest prawo uniwersalne. To jest próg potwierdzony terenowo dla tego budy
 
 ## 2. Tryb `both` (`T1+C1`)
 
+> **Nieaktualne od 30.09.2026.** Wyniki w tej części pochodzą sprzed poprawki słowa synchronizacji. Koszt `both` dla T1 był skutkiem błędu; po poprawce `SX1262`, `LR1121` i `SX1276` nie mają mierzalnego kosztu T1 w `both`, więc wystarczy jedno urządzenie ([wybór układu radiowego](CHIP_SELECTION_PL.md)). Część zostaje jako zapis tamtych pomiarów.
+
 ## Uwaga metodologiczna
 
 Wyników `both` nie wolno porównywać bezpośrednio z `T1-only`, jakby to był ten sam test.
@@ -157,7 +159,7 @@ To znaczy, że degradacja wynikała z samego overheadu przełączania, a nie tyl
 
 `*` z wyłączeniem wyjątkowo mocnego przypadku `34567890`.
 
-## Wniosek praktyczny dla `both`
+## Wniosek praktyczny dla `both` (przed poprawką z 30.09.2026)
 
 - `SX1276 + both` jest generalnie **niezalecane**, jeśli zależy Ci na T1,
 - `SX1262 + both` ma sens tylko wtedy, gdy korzyść z C1 uzasadnia koszt po stronie T1,
@@ -219,7 +221,6 @@ Akceptowalny głównie wtedy, gdy:
 - środowisko jest łatwiejsze,
 - liczniki są wolniejsze,
 - pakiety są mniejsze,
-- możesz pozostać przy dedykowanym nasłuchu single-mode.
 
 ### `SX1262`
 

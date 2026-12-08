@@ -1,4 +1,4 @@
-# CHIP_SELECTION_PL.md
+# Wybór układu radiowego
 
 [English version](CHIP_SELECTION.md)
 

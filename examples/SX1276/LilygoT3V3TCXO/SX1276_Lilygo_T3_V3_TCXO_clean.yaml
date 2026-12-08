@@ -74,7 +74,8 @@ spi:
 
 wmbus_radio:
   radio_type: SX1276
-  cs_pin: GPIO7
+  # GPIO18 per the T3 V3.0 schematic and LilyGO's own code; their wiki table says 7.
+  cs_pin: GPIO18
   reset_pin: GPIO23
   irq_pin:
     number: GPIO32

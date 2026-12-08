@@ -41,9 +41,9 @@ Stare `telegram_topic` i `diagnostic_topic` nadal działają, ale są ręcznym o
 |---|---|
 | `off` | brak diagnostyki MQTT |
 | `low` | globalne summary + hint |
-| `normal` | globalne summary + summary 15-min + snapshot liczników dla `highlight_meters` |
-| `debug` | `normal` + eventy drop/RX-path |
-| `dev` | pełna diagnostyka developerska, także raw/debug payloady |
+| `normal` | globalne summary + summary 15-min + snapshot liczników dla `highlight_meters` + sugestie |
+| `debug` | `normal` + eventy drop/RX-path, tylko dla `highlight_meters` |
+| `dev` | pełna diagnostyka developerska: raw/debug payloady, eventy dla wszystkich liczników, summary 60-min, statystyki wszystkich liczników |
 
 Deprecated aliasy:
 - `medium` -> `normal`
@@ -158,22 +158,22 @@ odrzuconych i zdekodowanych ramek w oknie; wiersze `C1_`, `S1_`, `T1_` biorą
 | `NO_DATA` | `total` = 0 i `irq_fired` = 0 | odbiornik ani razu się nie wyzwolił | sprawdź antenę, częstotliwość, połączenia | każdy układ, każdy tryb |
 | `RX_NO_MATCH` | `total` = 0, `irq_fired` > 0 | coś nadaje, nic nie przechodzi filtru | sprawdź `listen_mode`, `min_preamble_bits`, tryb licznika | każdy |
 | `C1_WEAK_SIGNAL` | są ramki C1, żadna nie zdekodowana, wszystkie z błędem CRC DLL; RSSI dropów C1 ≤ −95 dBm | C1 za słabe | lepsza antena albo miejsce | `c1`, `both` |
-| `C1_INTERFERENCE_OR_RX` | jak wyżej, ale RSSI dropów C1 > −95 dBm | C1 słychać dość dobrze, a i tak wszystko uszkodzone: zakłócenie albo ustawienia odbiornika | szukaj nowego źródła 868 MHz przy płytce, porównaj z drugim odbiornikiem ([scenariusz 20](TROUBLESHOOTING_PL.md#20-nagle-prawie-każda-ramka-c1-ma-błąd-crc-na-wszystkich-licznikach-naraz)) | `c1`, `both` |
+| `C1_INTERFERENCE_OR_RX` | jak wyżej, ale RSSI dropów C1 > −95 dBm | C1 słychać dość dobrze, a i tak wszystko uszkodzone: zakłócenie albo ustawienia odbiornika | szukaj nowego źródła 868 MHz przy płytce, porównaj z drugim odbiornikiem ([scenariusz 20](TROUBLESHOOTING_PL.md#20-nagle-prawie-każda-ramka-c1-ma-błąd-crc-na-wszystkich-licznikach-naraz-zaawansowane)) | `c1`, `both` |
 | `C1_OVERLOAD_OR_MULTIPATH` | ≥ 3 błędy CRC C1 i ≥ 5 % ramek C1; RSSI OK C1 ≥ −65, RSSI dropów C1 ≥ −80 | mocne C1, a mimo to uszkodzone: przester albo wielodrogowość | odsuń antenę o 0,5–2 m, obróć ją, stłum sygnał, zdejmij wzmacniacz | `c1`, `both` |
 | `S1_WEAK_SIGNAL` | są ramki S1, żadna nie zdekodowana, wszystkie z błędem CRC; RSSI dropów S1 ≤ −95 dBm | S1 za słabe | lepsza antena albo miejsce | `s1` |
 | `S1_INTERFERENCE_OR_RX` | jak wyżej, RSSI dropów S1 > −95 dBm | zakłócenie albo ustawienia odbiornika | jak przy `C1_INTERFERENCE_OR_RX` | `s1` |
 | `S1_MANCHESTER_ERRORS` | ≥ 20 % ramek S1 odrzuconych na etapie Manchester | kolizje, zakłócenia albo brak synchronizacji z timingiem S-mode 32,768 kbps | zob. [scenariusz 10](TROUBLESHOOTING_PL.md#10-tryb-s1-nic-nie-odbiera) | `s1` |
 | `S1_OVERLOAD_OR_MULTIPATH` | dowolny błąd CRC S1; RSSI OK S1 ≥ −65, RSSI dropów S1 ≥ −80 | mocne S1, a mimo to uszkodzone | przestaw albo obróć antenę, stłum sygnał | `s1` |
 | `T1_OVERLOAD_OR_MULTIPATH` | dowolny błąd CRC T1; RSSI OK T1 ≥ −65, RSSI dropów T1 ≥ −80 | mocne T1, a mimo to uszkodzone | przestaw albo obróć antenę, stłum sygnał, zdejmij wzmacniacz | `t1`, `both` |
-| `SX1276_BUSY_ETHER` | SX1276; `drop_pct` ≥ 40, RSSI dropów ≤ −90, RSSI OK ≥ −82, różnica ≥ 10 dB; oraz `false_start_like` ≥ 40 albo `raw_drain_attempted` ≥ 20 albo przepełnienie FIFO | gęsty eter: dużo dalekich lub nakładających się liczników, nie zła antena | zob. [scenariusz 8](TROUBLESHOOTING_PL.md#8-którego-sx1276_busy_ether_mode-używać) | SX1276 |
+| `SX1276_BUSY_ETHER` | SX1276; `drop_pct` ≥ 40, RSSI dropów ≤ −90, RSSI OK ≥ −82, różnica ≥ 10 dB; oraz `false_start_like` ≥ 40 albo `raw_drain_attempted` ≥ 20 albo przepełnienie FIFO | gęsty eter: dużo dalekich lub nakładających się liczników, nie zła antena | zob. [scenariusz 8](TROUBLESHOOTING_PL.md#8-którego-sx1276_busy_ether_mode-używać-zaawansowane) | SX1276 |
 | `BUSY_ETHER_WEAK_TRASH` | `drop_pct` ≥ 40, RSSI dropów ≤ −90, RSSI OK ≥ −82, różnica ≥ 10 dB | jak wyżej, inne układy: dropy to dalecy sąsiedzi | zwykle nic; sprawdź, czy Twoje liczniki się dekodują | każdy układ |
 | `WEAK_SIGNAL` | `drop_pct` ≥ 60, RSSI dropów ≤ −92, a do tego nic nie zdekodowane albo RSSI OK ≤ −86 | wszystko słabe | lepsza antena albo miejsce | każdy |
 | `T1_SYMBOL_ERRORS` | ≥ 200 symboli T1 i ≥ 5 % błędnych 3-of-6 | kolizje, zakłócenia, błędy bitów | sprawdź źródła zakłóceń, porównaj z drugim odbiornikiem | `t1`, `both` |
 | `T1_BITFLIPS` | błędy CRC T1 ≥ 10 % ramek T1, błędnych symboli < 2 % | ramki się dekodują, ale pojedyncze bity są złe | szukaj przerywanego zakłócenia przy płytce | `t1`, `both` |
-| `SX1276_RX_NOISY` | SX1276; `drop_pct` ≥ 20, a do tego `preamble_read_failed` ≥ 20 albo `payload_size_unknown` ≥ 10 | dużo fałszywych albo nieczytelnych startów | zob. [scenariusz 4](TROUBLESHOOTING_PL.md#4-dużo-false_start_like-probe_start_aborted-albo-preamble_read_failed) | SX1276 |
+| `SX1276_RX_NOISY` | SX1276; `drop_pct` ≥ 20, a do tego `preamble_read_failed` ≥ 20 albo `payload_size_unknown` ≥ 10 | dużo fałszywych albo nieczytelnych startów | zob. [scenariusz 4](TROUBLESHOOTING_PL.md#4-dużo-false_start_like-probe_start_aborted-albo-preamble_read_failed-zaawansowane) | SX1276 |
 | `GOOD` | coś zdekodowane, `drop_pct` ≤ 10 | łącze stabilne | nic | każdy |
 | `ALL_DROPPED` | ramki doszły do parsowania, żadna nie zdekodowana, żaden wiersz wyżej nie pasował | zły `listen_mode` albo za słabo, albo kolizje | sprawdź `listen_mode` względem tego, co nadają liczniki | każdy |
-| `OK` | nic z powyższych | brak znanego wzorca | czytaj liczniki ([scenariusz 1](TROUBLESHOOTING_PL.md#1-summary-wygląda-dobrze-ale-licznik-nadal-gubi-pakiety)) | każdy |
+| `OK` | nic z powyższych | brak znanego wzorca | czytaj liczniki ([scenariusz 1](TROUBLESHOOTING_PL.md#1-summary-wygląda-dobrze-ale-licznik-nadal-gubi-pakiety-zaawansowane)) | każdy |
 
 Sprawdzane na końcu; gdy pasuje, zastępuje kod z listy wyżej:
 
@@ -344,7 +344,7 @@ Publikacja MQTT jest celowo oddzielona od odbioru radiowego.
 
 Jeżeli MQTT jest niedostępne, odebrane ramki nadal są logowane lokalnie, a publikacja MQTT jest pomijana z ograniczanym czasowo ostrzeżeniem. To pomaga oddzielić problemy RF od problemów transportu.
 
-Jeżeli lokalnie widzisz `Have data / odebrano dane`, ale backend nic nie odbiera, debuguj MQTT. Jeżeli nie widzisz lokalnych linii `Have data`, najpierw debuguj RF i konfigurację płytki.
+Jeżeli lokalnie widzisz linie `Have data` (z `log_language: pl`: `Odebrano dane`), ale backend nic nie odbiera, debuguj MQTT. Jeżeli nie widzisz lokalnych linii `Have data`, najpierw debuguj RF i konfigurację płytki.
 
 ## Raport konfiguracji przy starcie
 

@@ -123,7 +123,15 @@ wmbus_radio:
   #     diagnostic_*, highlight_meters oraz forward_meters.
   # ─────────────────────────────────────────────────────────────────────────
   radio_type: SX1276
-  cs_pin: GPIO7
+  # EN: CS is GPIO18: the T3 V3.0 schematic labels IO18=NSS/SEL and LilyGO's
+  #     own code (utilities.h, T3_V3_0_SX1276_TCXO) uses 18. LilyGO's wiki pin
+  #     table says 7, which is wrong: on this board's ESP32-PICO-D4, GPIO7
+  #     belongs to the internal flash, and ESPHome rejects it.
+  # PL: CS to GPIO18: schemat T3 V3.0 opisuje IO18=NSS/SEL, a własny kod LilyGO
+  #     (utilities.h, T3_V3_0_SX1276_TCXO) używa 18. Tabela na wiki LilyGO
+  #     podaje 7 i to jest błąd: na ESP32-PICO-D4 tej płytki GPIO7 należy do
+  #     wewnętrznej pamięci flash, a ESPHome go odrzuca.
+  cs_pin: GPIO18
   reset_pin: GPIO23
 
   # EN: The SX1276 receiver path in this component uses DIO1/FifoLevel as IRQ.

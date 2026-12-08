@@ -118,3 +118,5 @@ Each board has two variants:
 
 - `*_clean.yaml` — minimal practical config,
 - `*_commented.yaml` — same idea with bilingual comments and explanations.
+
+`manifest.json` is generated, do not edit it by hand. It lists every `wmbus_radio` option (default, allowed values, range) and holds the `*_clean.yaml` files as board presets, for tools that build a board's YAML (the Home Assistant add-on). After changing the schema or a `*_clean.yaml`, regenerate it with `python3 tests/ci/export_manifest.py`; CI fails when it is out of date.

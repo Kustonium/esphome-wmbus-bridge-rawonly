@@ -1,4 +1,4 @@
-# BENCHMARKS.md
+# Benchmarks: boards compared on real meters
 
 [Polska wersja](BENCHMARKS_PL.md)
 
@@ -106,6 +106,8 @@ This is not a universal law. It is a field-proven threshold for this test buildi
 
 ## 2. `both` mode (`T1+C1`)
 
+> **Out of date since 2026-09-30.** The results in this part predate the sync-word fix. The T1 cost of `both` came from a bug; after the fix `SX1262`, `LR1121` and `SX1276` show no measurable T1 cost in `both`, so one device is enough ([choosing a radio chip](CHIP_SELECTION.md)). This part stays as a record of those measurements.
+
 ## Methodological warning
 
 `both` results must **not** be compared directly with `T1-only` as if they were the same test.
@@ -157,7 +159,7 @@ That means the degradation came from switching overhead itself, not only from ac
 
 `*` excluding the unusually strong `34567890` case.
 
-## Practical conclusion for `both`
+## Practical conclusion for `both` (before the 2026-09-30 fix)
 
 - `SX1276 + both` is generally **not recommended** where T1 traffic matters,
 - `SX1262 + both` is usable only if the C1 benefit justifies the T1 cost,
@@ -219,7 +221,6 @@ Acceptable mainly when:
 - the environment is easier,
 - meters are slower,
 - packet sizes are smaller,
-- you can stay in dedicated single-mode listening.
 
 ### `SX1262`
 

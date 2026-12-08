@@ -59,15 +59,23 @@ Poprawny telegram S1 jest publikowany na `wmbus/<topic_name>/telegram` tak samo 
 | `cc1101_rx_bandwidth` | `CC1101` | `232khz` | public | filtr odbiornika T1/C1: `232khz` (domyślne od 16.11.2026, zmierzone jako lepsze od 325 kHz przy progu, bez strat na mocnych ramkach), `325khz` (TI AN067, obejmuje też liczniki ze skrajnym przesunięciem częstotliwości), `270khz`. Tylko w YAML. |
 | `sx1276_busy_ether_mode` | `SX1276` | `normal` | publiczna | `normal`, `aggressive`, `adaptive`; podnosić dopiero przy **zmierzonym** przeciążeniu (`fifo_overrun`/`truncated` > 0) — `adaptive` przerywa słabe starty i kosztuje ok. 12 dB czułości |
 | `tcxo_pin` | `SX1276` | brak | zależna od płytki | opcjonalny pin TCXO enable; ustawiany HIGH przed inicjalizacją SX1276 |
-| `busy_pin` | `SX1262`, `LR1121` | wymagane | publiczna | linia BUSY; bez niej sterownik nie odróżni „jeszcze nie gotowy" od „odpowiedział" |
+| `busy_pin` | `SX1262`, `LR1121` | wymagane | publiczna | linia BUSY; bez niej sterownik nie odróżni „jeszcze nie gotowy" od „odpowiedział". Na `LR1121` kompilacja bez niej się zatrzymuje; na `SX1262` nie jest wymuszana, ale bez niej sterownik nie czeka na układ, więc zawsze ją podłącz |
 | `rf_switch` | `SX1262` | brak | zależna od płytki | wymuszenie stanu przełącznika RF; ustawiaj tylko gdy dokumentacja płytki tego wymaga |
 | `clear_device_errors_on_boot` | `SX1262` | `false` | zaawansowana | kasuj rejestr błędów układu przy starcie; **zalecane na płytkach z TCXO** — bez tego `XOSC_START_ERR` jest tam zapalone zawsze i nic nie znaczy |
 | `publish_dev_err_after_clear` | `SX1262` | `false` | zaawansowana | opublikuj ponownie odczytany stan błędów po skasowaniu; jedyny sposób, by zobaczyć go na węźle, który nic nie odbiera |
 | `cc1101_allow_experimental` | `CC1101` | `false` | wymaga jawnej zgody | wymagane do uruchomienia CC1101 |
+| `cc1101_carrier_sense` | `CC1101` | `true` | zaawansowana | synchronizacja T1/C1 liczy się tylko przy wykrytej nośnej; `false` zmierzono jako szkodliwe (synchronizacje na szumie), tylko w YAML. Pomiary: [testy CC1101 RX](dev/CC1101_RX_BENCH_PL.md) |
+| `cc1101_sync_15_16` | `CC1101` | `false` | zaawansowana | słowo synchronizacji T1/C1: `false` = musi zgadzać się 16 z 16 bitów, `true` = 15 z 16; wykrywanie nośnej działa w obu przypadkach. S1 zawsze używa 15/16 |
+| `cc1101_rx_state_wait` | `CC1101` | `false` | zaawansowana | przy restarcie RX czeka, aż układ potwierdzi stan IDLE, a potem RX, zamiast wysyłać komendy na ślepo |
+| `cc1101_idle_rx_refresh` | `CC1101` | `false` | zaawansowana | odświeża RX mniej więcej co 50 ms, gdy nic nie przychodzi; pomaga przy jednym lub kilku licznikach z długimi przerwami, przy setkach liczników kosztuje 2–3 punkty na mocnych ramkach |
 | `gdo0_pin`, `gdo2_pin` | `CC1101` | wymagane | publiczna | dual IRQ; single-IRQ CC1101 nie jest wspierany |
 | `spi_data_rate` | wszystkie | `2000000` (2 MHz) | zaawansowana | zegar SPI **tego urządzenia**, nie całej magistrali. Obniż, zanim zaczniesz podejrzewać układ: moduł na przewodach dupont potrafi gubić bity przy 2 MHz nawet na zdrowych 3,3 V, a objaw jest cichy — rejestry odczytują się jako wartości domyślne i radio zachowuje się jak źle skonfigurowane. Sprawdź `reg_write_retries` w linii `CC1101 debug status`: wartość > 0 potwierdza nieudaną weryfikację zapisu |
 | `lr1121_allow_experimental` | `LR1121` | `false` | wymaga jawnej zgody | wymagane do uruchomienia LR1121 |
 | `sx1262_tcxo_startup_ms` | `SX1262` | `1` | publiczna | 1-20 ms, przez które chip czeka na TCXO po każdym zasileniu go przez DIO3 (tylko z `has_tcxo: true`). Do 28.09.2026 stałe 1 ms; własny sterownik Helteca używa 5 na V4 |
+| `sx1262_stream_poll_ms` | `SX1262` | `15` | stanowiskowa | tylko z `long_gfsk_packets: true`: jak często (ms, `0`–`15`) ścieżka długich ramek czyta wskaźnik RX radia. `0` to stara ciasna pętla, która gubiła słabe ramki przez ruch SPI w trakcie odbioru; `15` je odzyskało (zmierzone 12–16.10.2026) |
+| `sx1262_stream_quiet_ms` | `SX1262` | `0` | stanowiskowa | tylko z `long_gfsk_packets: true`: przez pierwsze N ms (`0`–`12`) po słowie synchronizacji nie odzywa się do radia po SPI; otwarte pytanie stanowiskowe, `0` zachowuje obecne działanie |
+| `sx1262_force_long_stream` | `SX1262` | `false` | stanowiskowa | tylko z `long_gfsk_packets: true`: każda ramka idzie ścieżką długich ramek, dla stanowisk bez długich ramek |
+| `sx1262_regulator` | `SX1262` | `ldo` | stanowiskowa | regulator zasilania układu: `ldo` (domyślny po resecie, nic nie wysyła) albo `dcdc`. Zmierzone 19.10.2026: bez różnicy w odbiorze |
 | `tcxo_voltage` | `LR1121`, `SX1262` | `3.0v` | publiczna | napięcie TCXO modułu; DIO3 w SX1262 to wyjście regulowane z chipu, więc złe napięcie to realne ryzyko dla TCXO, nie kosmetyka |
 | `tcxo_startup_ticks` | `LR1121` | `3000` | zaawansowana | czas rozruchu TCXO w taktach 32,768 kHz (~91,6 ms) |
 | `rx_bandwidth` | `LR1121` | `234300` | zaawansowana | szerokość pasma RX w Hz |
