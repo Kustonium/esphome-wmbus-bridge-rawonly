@@ -72,6 +72,7 @@ Nie robi:
 ## Szybki start
 
 Użyj jednego z przykładów YAML z `examples/`, a potem najpierw przeczytaj log startowy, zanim zaczniesz zmieniać kolejne rzeczy.
+[Dodatek do Home Assistant](https://github.com/Kustonium/homeassistant-wmbus-mqtt-bridge) (1.6.33 lub nowszy) zbuduje ten YAML za Ciebie w zakładce **YAML PŁYTKI**, także samą część radiową dla własnej płytki (składaka).
 
 > **Wymagania.** Komponent buduje się i działa na frameworku ESP-IDF (używa go każdy przykład) i publikuje na bezwzględne tematy MQTT w postaci `wmbus/<topic_name>/telegram` — nie ma konfigurowalnego prefiksu tematu.
 

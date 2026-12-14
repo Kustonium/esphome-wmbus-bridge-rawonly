@@ -110,7 +110,6 @@ wmbus_radio:
     cs_pin: GPIO4
     gdo0_pin: GPIO3
     gdo2_pin: GPIO2
-    frequency: 868.95
 ```
 
 Do not copy CC1101 wiring from single-IRQ projects. This component requires

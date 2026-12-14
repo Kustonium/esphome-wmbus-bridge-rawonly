@@ -37,6 +37,9 @@ przyjmuje, nazywa się brokerem; w Home Assistant jest nim dodatek Mosquitto.
 | Heltec V2 / LilyGO T3 | SX1276 | [`examples/SX1276/`](../examples/SX1276/) (otwórz folder swojej płytki i weź plik `*_clean.yaml`) |
 | ESP32 + moduł CC1101 (eksperymentalnie, patrz niżej) | CC1101 | [`examples/CC1101/CC1101_clean.yaml`](../examples/CC1101/CC1101_clean.yaml) |
 
+Twojej płytki nie ma w tabeli? Zobacz [krok 3](#3-płytka): dodatek zbuduje część radiową dla własnej
+płytki.
+
 W tych plikach wszystko, co zależy od płytki, jest już ustawione. Nie mieszaj plików różnych
 płytek: Heltec V4 to nie V3, i plik od jednej nie zadziała dobrze na drugiej.
 
@@ -95,6 +98,12 @@ i usługi**: jest tam integracja **MQTT**.
 Dodatek sam połączy się z Mosquitto.
 
 ## 3. Płytka
+
+**Prościej:** dodatek z kroku 2 (wersja 1.6.33 lub nowsza) zbuduje ten plik za Ciebie. Otwórz w nim
+zakładkę **YAML PŁYTKI**, wybierz płytkę, naciśnij **Generuj** i skopiuj wynik. Twojej płytki nie ma
+na liście (składak)? Wybierz **Własna płytka (składak)**: dostaniesz samą część radiową. Wklej ją na
+koniec YAML, który **+ New device** w ESPHome tworzy dla Twojego ESP32, wpisz swoje piny i naciśnij
+**Validate**.
 
 1. W ESPHome: **+ New device** → wklej gotowy plik `*_clean.yaml` dla swojej płytki.
 2. W **Secrets** (prawy górny róg ESPHome) dopisz te wiersze. Jeśli któryś już tam jest, zostaw go:

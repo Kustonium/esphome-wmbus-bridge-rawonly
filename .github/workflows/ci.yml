@@ -70,6 +70,18 @@ jobs:
       - name: Run host parser tests
         run: ./build/test_core
 
+      # Short fixed-seed pass of the T1 3-of-6 repair simulator: a single
+      # flipped chip must always come back, and no wrong frame or pure-noise
+      # buffer may pass the CRCs after repair.
+      - name: T1 3-of-6 repair simulator (quick)
+        run: bash tests/host/run_sim_t1_repair.sh --quick
+
+      - name: C1 bit-repair simulator (quick)
+        run: bash tests/host/run_sim_c1_repair.sh --quick
+
+      - name: S1 erasure-recovery simulator (quick)
+        run: bash tests/host/run_sim_s1_repair.sh --quick
+
       - name: Test stream-capture length helpers (c1/both)
         run: |
           g++ -std=c++17 -Wall -Wextra -Wno-unused-variable \

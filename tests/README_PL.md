@@ -21,6 +21,43 @@ Nie wchodzą do firmware ESPHome; uruchamia je CI albo lokalny kompilator hosta.
 
 Workflow `.github/workflows/ci.yml` kompiluje i uruchamia te testy na Ubuntu.
 
+## Symulator naprawy 3 z 6 dla T1
+
+`tests/host/sim_t1_repair.cpp` sprawdza `repair3of6_format_a()` (w
+`decode3of6.cpp`) bez radia. Buduje syntetyczne ramki formatu A z poprawnymi CRC,
+koduje je 3 z 6, odwraca chipy (określoną liczbę, niezależne błędy o zadanej
+stopie, serie albo czysty szum) i przepuszcza je przez firmware'owe
+`decode3of6()` i naprawę. Dla każdego modelu błędów podaje, ile ramek zostaje
+przy zwykłym dekodowaniu, ile dokłada naprawa, ile naprawionych ramek jest
+błędnych mimo przejścia wszystkich CRC i ile prób CRC kosztuje ramka.
+
+```bash
+bash tests/host/run_sim_t1_repair.sh                 # 200 000 ramek na model
+bash tests/host/run_sim_t1_repair.sh --trials 1000000
+bash tests/host/run_sim_t1_repair.sh --quick         # to uruchamia CI
+bash tests/host/run_sim_t1_repair.sh --safety 3000000  # osłona przed seriami: zysk a błędne ramki
+bash tests/host/run_sim_t1_repair.sh --slip 200000     # zgubiony albo dodany jeden chip
+SIM_DUMP=1 bash tests/host/run_sim_t1_repair.sh        # każda błędna ramka na stderr
+```
+
+Poza błędnymi symbolami obejmuje błędne pole L (`repair3of6_format_a_auto()`)
+i poślizg bitu (`repair3of6_slip()`), gdy odbiornik zgubił albo dodał jeden chip.
+
+`tests/host/sim_c1_repair.cpp` (`bash tests/host/run_sim_c1_repair.sh`) robi to
+samo dla trybu C, format A: dowodzi minimalnej odległości CRC bloku (6) i mierzy
+korektę bitów przez syndrom CRC (`dll_crc_repair.h`). Tryb C nie ma kodu
+liniowego, który wskazałby zły bit, więc mocno uszkodzony blok może zostać
+„poprawiony” w błędny; to badanie, nie do włączenia w obecnej postaci.
+
+`tests/host/sim_s1_repair.cpp` (`bash tests/host/run_sim_s1_repair.sh [--limit N]`)
+mierzy odzyskiwanie złych par Manchestera w S1, które już jest w firmware, przez
+samo `Packet::convert_to_frame()`: losowe przesunięcie bitowe FIFO, obie
+polaryzacje, błędy chipów, serie i szum. `--limit` buduje go z innym
+`WMBUS_S1_MAX_ERASURES_PER_BLOCK` (firmware: 5) do porównania.
+
+Nie powie, jak błędy rozkładają się w prawdziwym eterze; do tego potrzebny jest
+histogram z płytek. Naprawa nie jest jeszcze podłączona do odbioru.
+
 ## Konfiguracje wyłącznie dla CI
 
 `tests/ci/` zawiera konfiguracje poszerzające zakres kontroli CI.

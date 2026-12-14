@@ -37,6 +37,9 @@ a broker; in Home Assistant that is the Mosquitto add-on.
 | Heltec V2 / LilyGO T3 | SX1276 | [`examples/SX1276/`](../examples/SX1276/) (open your board's folder and take the `*_clean.yaml` file) |
 | ESP32 + CC1101 module (experimental, see below) | CC1101 | [`examples/CC1101/CC1101_clean.yaml`](../examples/CC1101/CC1101_clean.yaml) |
 
+Your board is not in the table? See [step 3](#3-the-board): the add-on builds the radio part for your
+own board.
+
 Everything that depends on the board is already set in these files. Do not mix files between
 boards: a Heltec V4 is not a V3, and the file for one will not work properly on the other.
 
@@ -95,6 +98,12 @@ lists an **MQTT** integration.
 The add-on connects to Mosquitto by itself.
 
 ## 3. The board
+
+**Easier:** the add-on from step 2 (version 1.6.33 or newer) can build the file for you. Open its
+**BOARD YAML** tab, pick your board, press **Generate** and copy the result. Your board is not on
+the list (a home-made one)? Pick **Own board (DIY)**: you get only the radio part. Paste it at the
+end of the YAML that ESPHome's **+ New device** creates for your ESP32, type in your pins and press
+**Validate**.
 
 1. In ESPHome: **+ New device** → paste the ready `*_clean.yaml` file for your board.
 2. In **Secrets** (top right in ESPHome) add these lines. Keep any that are already there:

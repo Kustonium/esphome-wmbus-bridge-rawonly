@@ -75,7 +75,7 @@ wmbus_radio:
   radio_type: ${radio_chip}
   cc1101_allow_experimental: true
 
-  frequency: 868.950
+  # No frequency: here - the mode picks it (868.950 T1/C1, 868.300 S1).
   cs_pin: GPIO4
 
   gdo0_pin:
