@@ -77,7 +77,6 @@ wmbus_radio:
   radio_type: CC1101
   cc1101_allow_experimental: true
 
-  frequency: 868.950
   cs_pin: GPIO4
 
   gdo0_pin:

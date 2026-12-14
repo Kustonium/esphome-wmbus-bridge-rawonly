@@ -2,6 +2,7 @@
 #include "packet.h"
 
 #include <algorithm>
+#include <cstring>
 #include <ctime>
 #include <cstdio>
 
@@ -509,10 +510,22 @@ static bool manchester_decode_s_mode_(const std::vector<uint8_t> &raw, size_t bi
 }
 
 // Maximum ambiguity accepted inside one independently protected Format-A
-// block. Eight erasures cost 256 CRC checks; anything larger is deliberately
-// left as a normal CRC failure rather than allowing exponential work on the
-// receiver path.
-static constexpr size_t S1_MAX_ERASURES_PER_BLOCK = 8;
+// block. It bounds the work (2^N CRC checks) and, more importantly, the risk:
+// when a burst also swaps whole pairs into valid but wrong bits, the frame that
+// was sent is not among the assignments, and each one tried is another
+// 1-in-65536 chance that a wrong one fits the CRC. tests/host/sim_s1_repair.cpp,
+// through convert_to_frame(), 2M frames with 32-chip bursts: limit 8 (until
+// 2026-12) accepted 101 wrong frames, 6 accepted 7, 5 none; 5 also gave none
+// with 16- and 64-chip bursts, a chip error rate of 0.01 and pure noise (2M
+// each). The price is at high error rates only: a chip error rate of 0.005
+// keeps 97.3% of frames (98.4% at 8), 0.01 keeps 75% (93%). A guard against
+// adjacent invalid pairs was tried instead and cost more for the same safety.
+// Overridable at build time only so the simulator can compare limits; the
+// firmware never sets it.
+#ifndef WMBUS_S1_MAX_ERASURES_PER_BLOCK
+#define WMBUS_S1_MAX_ERASURES_PER_BLOCK 5
+#endif
+static constexpr size_t S1_MAX_ERASURES_PER_BLOCK = WMBUS_S1_MAX_ERASURES_PER_BLOCK;
 
 static inline void set_msb_bit_(std::vector<uint8_t> &data, size_t bit, bool value) {
   const uint8_t mask = (uint8_t) (0x80U >> (bit & 7U));
@@ -535,6 +548,9 @@ struct S1ErasureRecovery {
   uint16_t resolved{0};
   uint16_t trials{0};
   uint8_t worst_block{0};
+  // Drop stage for the block that could not be resolved, named like
+  // trim_dll_crc_format_a() names its blocks, so diagnostics see the same.
+  const char *failed_stage{"dll_crc_first"};
 };
 
 // Resolve invalid Manchester pairs against each Format-A CRC independently.
@@ -543,6 +559,55 @@ struct S1ErasureRecovery {
 // positions in one block is tried, and the block is accepted only when exactly
 // one assignment satisfies its CRC. CRC bytes are part of the protected search
 // window as they can contain erasures too.
+//
+// A block that carries invalid pairs is ALWAYS resolved this way, even when its
+// CRC already passes with the zeros in place, and a block with more invalid
+// pairs than S1_MAX_ERASURES_PER_BLOCK is refused even then. Before 2026-12 a
+// passing CRC skipped both checks, so a block wrecked by a burst (a dozen or
+// more invalid pairs) was taken whenever the zeros happened to fit the CRC -
+// the CRC-16 blind spot, once in 65536, with nothing else standing guard. In
+// tests/host/sim_s1_repair.cpp that let 6 wrong frames through per 300k frames
+// with 64-chip bursts, at every limit.
+
+// One block: returns false if it cannot be resolved; `data` holds the
+// resolved block on success.
+static bool recover_s1_block_(std::vector<uint8_t> &data, size_t start, size_t data_len,
+                              const std::vector<uint16_t> &erasures, S1ErasureRecovery &result) {
+  const size_t crc_pos = start + data_len;
+  if (data_len == 0 || crc_pos + 1U >= data.size()) return false;
+  const size_t block_start_bit = start * 8U;
+  const size_t block_end_bit = (crc_pos + 2U) * 8U;
+
+  std::vector<uint16_t> block_erasures;
+  for (uint16_t bit : erasures) {
+    if ((size_t) bit >= block_start_bit && (size_t) bit < block_end_bit) block_erasures.push_back(bit);
+  }
+  result.worst_block = std::max<uint8_t>(result.worst_block, (uint8_t) std::min<size_t>(block_erasures.size(), 255));
+  if (block_erasures.empty()) return format_a_block_crc_ok_(data, start, data_len, crc_pos);
+  if (block_erasures.size() > S1_MAX_ERASURES_PER_BLOCK) return false;
+
+  const std::vector<uint8_t> original(data.begin() + start, data.begin() + crc_pos + 2U);
+  std::vector<uint8_t> unique;
+  unsigned solutions = 0;
+  const unsigned combinations = 1U << block_erasures.size();
+  for (unsigned assignment = 0; assignment < combinations; assignment++) {
+    std::copy(original.begin(), original.end(), data.begin() + start);
+    for (size_t i = 0; i < block_erasures.size(); i++)
+      set_msb_bit_(data, block_erasures[i], ((assignment >> i) & 1U) != 0);
+    result.trials++;
+    if (!format_a_block_crc_ok_(data, start, data_len, crc_pos)) continue;
+    unique.assign(data.begin() + start, data.begin() + crc_pos + 2U);
+    if (++solutions > 1) break;
+  }
+  if (solutions != 1) {
+    std::copy(original.begin(), original.end(), data.begin() + start);
+    return false;
+  }
+  std::copy(unique.begin(), unique.end(), data.begin() + start);
+  result.resolved = (uint16_t) (result.resolved + block_erasures.size());
+  return true;
+}
+
 static S1ErasureRecovery recover_s1_erasures_format_a_(std::vector<uint8_t> &data,
                                                        const std::vector<uint16_t> &erasures) {
   S1ErasureRecovery result;
@@ -551,41 +616,13 @@ static S1ErasureRecovery recover_s1_erasures_format_a_(std::vector<uint8_t> &dat
   size_t start = 0;
   while (start < data.size()) {
     const size_t data_len = (start == 0) ? 10U : std::min<size_t>(16U, data.size() - start - 2U);
-    const size_t crc_pos = start + data_len;
-    if (data_len == 0 || crc_pos + 1U >= data.size()) return result;
-    const size_t block_end_bit = (crc_pos + 2U) * 8U;
-    const size_t block_start_bit = start * 8U;
-
-    std::vector<uint16_t> block_erasures;
-    for (uint16_t bit : erasures) {
-      if ((size_t) bit >= block_start_bit && (size_t) bit < block_end_bit)
-        block_erasures.push_back(bit);
+    if (!recover_s1_block_(data, start, data_len, erasures, result)) {
+      result.failed_stage = start == 0 ? "dll_crc_first"
+                            : (start + data_len + 2U >= data.size()) ? "dll_crc_final"
+                                                                     : "dll_crc_mid";
+      return result;
     }
-    result.resolved = (uint16_t) (result.resolved + block_erasures.size());
-    result.worst_block = std::max<uint8_t>(result.worst_block, (uint8_t) block_erasures.size());
-
-    if (!format_a_block_crc_ok_(data, start, data_len, crc_pos)) {
-      if (block_erasures.empty() || block_erasures.size() > S1_MAX_ERASURES_PER_BLOCK)
-        return result;
-
-      const std::vector<uint8_t> original(data.begin() + start, data.begin() + crc_pos + 2U);
-      std::vector<uint8_t> unique;
-      unsigned solutions = 0;
-      const unsigned combinations = 1U << block_erasures.size();
-      for (unsigned assignment = 0; assignment < combinations; assignment++) {
-        std::copy(original.begin(), original.end(), data.begin() + start);
-        for (size_t i = 0; i < block_erasures.size(); i++)
-          set_msb_bit_(data, block_erasures[i], ((assignment >> i) & 1U) != 0);
-        result.trials++;
-        if (!format_a_block_crc_ok_(data, start, data_len, crc_pos)) continue;
-        unique.assign(data.begin() + start, data.begin() + crc_pos + 2U);
-        if (++solutions > 1) break;
-      }
-      if (solutions != 1) return result;
-      std::copy(unique.begin(), unique.end(), data.begin() + start);
-    }
-
-    start = crc_pos + 2U;
+    start += data_len + 2U;
   }
 
   result.ok = result.resolved > 0;
@@ -644,6 +681,15 @@ static ParseAttemptResult try_parse_s1_(const std::vector<uint8_t> &raw) {
     out.t1_symbols_total = total;      // reused as generic symbol counters for S1 diagnostics
     out.t1_symbols_invalid = invalid;
 
+    // An invalid pair in the L-field byte reads as 0 and would size the frame
+    // wrongly; the recovery then put L right but kept the wrong length (a
+    // 29-byte frame carrying L=60 passed in the simulator). The first block
+    // has a fixed size, so resolve it first and read L from the result.
+    if (!erasures.empty() && erasures.front() < 8U && out.data.size() >= 12U) {
+      S1ErasureRecovery first_block;
+      recover_s1_block_(out.data, 0, 10U, erasures, first_block);  // failure: L stays as decoded
+    }
+
     const uint8_t l = out.data[0];
     const size_t want = (size_t) l + 1;
     const size_t need_total = total_len_format_a_with_crc_(l);
@@ -673,7 +719,10 @@ static ParseAttemptResult try_parse_s1_(const std::vector<uint8_t> &raw) {
     if (out.data.size() > need_total) out.data.resize(need_total);
 
     wmbus_common::DLLCRCResult crc_diag;
-    if (!wmbus_common::trim_dll_crc_format_a(out.data, &crc_diag)) {
+    // Invalid pairs inside the frame: never trust a CRC that passes with the
+    // zeros in place, resolve them (limit + uniqueness) first.
+    const bool erasures_in_frame = !erasures.empty() && (size_t) erasures.front() < need_total * 8U;
+    if (erasures_in_frame || !wmbus_common::trim_dll_crc_format_a(out.data, &crc_diag)) {
       const auto recovery = recover_s1_erasures_format_a_(out.data, erasures);
       if (!recovery.ok || !wmbus_common::trim_dll_crc_format_a(out.data, &crc_diag)) {
         std::string detail = dll_crc_detail_(crc_diag) + " bit_offset=" + std::to_string(bit_offset) +
@@ -681,7 +730,10 @@ static ParseAttemptResult try_parse_s1_(const std::vector<uint8_t> &raw) {
                              " symbols_invalid=" + std::to_string((unsigned) invalid) +
                              " erasure_worst=" + std::to_string((unsigned) recovery.worst_block) +
                              " erasure_trials=" + std::to_string((unsigned) recovery.trials);
-        set_attempt_drop_(out, crc_diag.stage, "dll_crc_failed", detail);
+        // The CRC check may not have run (invalid pairs go straight to the
+        // recovery); then the stage is the block the recovery gave up on.
+        const char *stage = (std::strcmp(crc_diag.stage, "none") != 0) ? crc_diag.stage : recovery.failed_stage;
+        set_attempt_drop_(out, stage, "dll_crc_failed", detail);
         record_failure(out);
         continue;
       }

@@ -2,6 +2,36 @@
 
 [English version](RELEASE_NOTES.md)
 
+## S1: bezpieczniejsze odzyskiwanie uszkodzonych bitów Manchestera
+
+Ramki S1 z błędnymi parami Manchestera są naprawiane za pomocą CRC bloków. Nowy symulator, który przepuszcza ramki przez dekoder samego firmware (zob. [testy](https://github.com/Kustonium/esphome-wmbus-bridge-rawonly/blob/main/tests/README_PL.md)), znalazł trzy drogi, którymi mogła przejść błędna ramka. Wszystkie są zamknięte:
+
+- **Blok zniszczony przez serię był przyjmowany, gdy jego CRC przypadkiem się zgadzało** po odczytaniu złych bitów jako 0; limit złych bitów na blok był sprawdzany tylko przy błędnym CRC. Teraz każdy blok ze złymi bitami przechodzi przez wyszukiwanie, a blok ponad limit jest odrzucany nawet przy zgodnym CRC.
+- **Zły bit w polu L** dawał błędną długość ramki; naprawa poprawiała potem L, ale zostawiała złą długość. Teraz najpierw naprawiany jest pierwszy blok (stałej długości), a długość czytana z niego. Wracają przy tym ramki, które dotąd tak ginęły: przy jednym uszkodzonym chipie dekoduje się 100% ramek (wcześniej 99,3%).
+- **Złych bitów na blok najwyżej 5 (było 8).** Przy długich seriach prawdziwej ramki może nie być wśród kandydatów, a każdy dodatkowy kandydat to kolejna szansa na przypadkową zgodność CRC. Przy seriach 32 chipów, 2 mln symulowanych ramek: 101 błędnych ramek przy 8, żadnej przy 5. Przy bardzo dużej liczbie błędów naprawia się nieco mniej ramek (stopa błędów chipów 0,005: 97,3% zamiast 98,4%).
+
+Zmiana w firmware tylko dla S1; T1 i C1 bez zmian.
+
+---
+
+## Przykłady CC1101: bez sztywnej częstotliwości
+
+- **[Przykłady CC1101](https://github.com/Kustonium/esphome-wmbus-bridge-rawonly/tree/main/examples/CC1101)** miały wpisane `frequency: 868.950`. Częstotliwość wpisana w YAML wygrywa z domyślną dla trybu, także gdy dodatek przestawi płytce tryb, więc płytka CC1101 zbudowana z przykładu i ustawiona na `listen_mode: s1` zostawała na 868,950 MHz i nigdy nie słyszała S1. Linia zniknęła: częstotliwość znów wybiera tryb (868,950 MHz dla T1/C1/both, 868,300 MHz dla S1).
+- Ta sama poprawka w **[przykładzie LR1121 Waveshare](https://github.com/Kustonium/esphome-wmbus-bridge-rawonly/tree/main/examples/LR1121/Waveshare%20ESP32-S3-LR1121-HF)** (wersja z komentarzami), **[węźle przedłużacza ESP-NOW](https://github.com/Kustonium/esphome-wmbus-bridge-rawonly/tree/main/examples/repeater-espnow)** i w minimalnej konfiguracji CC1101 w **[opcjach radia](https://github.com/Kustonium/esphome-wmbus-bridge-rawonly/blob/main/docs/RADIO_OPTIONS_MINIMAL_PL.md#cc1101)**.
+- Jeśli Twój YAML płytki powstał z któregoś z nich i chcesz S1, usuń z niego `frequency: 868.950`.
+
+Bez zmian w firmware.
+
+---
+
+## Dokumentacja: dodatek buduje YAML płytki
+
+- **[Szybki start](https://github.com/Kustonium/esphome-wmbus-bridge-rawonly/blob/main/docs/QUICKSTART_PL.md#3-płytka)** i README mówią teraz, że dodatek do Home Assistant (1.6.33 lub nowszy) buduje YAML płytki w zakładce **YAML PŁYTKI**, a dla płytki spoza przykładów samą część radiową do wklejenia pod YAML z **+ New device** w ESPHome.
+
+Bez zmian w firmware.
+
+---
+
 ## Przykład LilyGO T3 V3.0 TCXO: pin CS radia
 
 - **[Przykład T3 V3.0 TCXO](https://github.com/Kustonium/esphome-wmbus-bridge-rawonly/tree/main/examples/SX1276/LilygoT3V3TCXO)** miał `cs_pin: GPIO7`, czyli pin wewnętrznej pamięci flash płytki; ESPHome odrzucał tę konfigurację. Teraz jest `GPIO18`, tak jak na schemacie T3 V3.0 i we własnym kodzie LilyGO (tabela na wiki LilyGO nadal podaje 7). Pozostałe piny sprawdzone ze schematem, bez zmian.

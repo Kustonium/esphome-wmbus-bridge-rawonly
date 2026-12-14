@@ -296,8 +296,9 @@ wmbus_radio:
   # different situation. Hardcoding a neighbour's optimum is exactly the mistake
   # this project criticises elsewhere.
 
-  # 868.950 MHz for T1/C1. S1 defaults to 868.300 when listen_mode is s1.
-  frequency: 868.950
+  # Not set = 868.950 MHz for T1/C1/both, 868.300 for s1. A value written here
+  # wins over that default in every mode, so leave it out unless you need it.
+  # frequency: 868.950
 
   # 100 kb/s chip rate, 50 kHz deviation -> modulation index 1.0.
   bitrate: 100000  # measured on the 2026-08-19 receiving run

@@ -423,11 +423,8 @@ static void test_packet_s1_erasures_are_recovered_per_crc_block() {
   // transmitted one bits with invalid 00 pairs, so the ordinary zero-
   // substitution decoder necessarily fails CRC before recovery runs.
   //
-  // The search starts after the L-field (bit 8), and that is a property of the
-  // feature, not a convenience: block-wise CRC recovery needs the frame length
-  // first, because the length is what says where the blocks end. Erase the
-  // L-field itself and the packet is dropped at s1_length_check before any
-  // recovery can run - there is nothing to recover into.
+  // Erasures in the L-field itself are covered by
+  // test_packet_s1_l_field_erasure_is_recovered().
   auto first = one_bit_positions(encoded, 8U, 12U * 8U, 3);
   auto final = one_bit_positions(encoded, 12U * 8U, encoded.size() * 8U, 2);
   for (size_t bit : first) make_manchester_erasure(raw, bit);
@@ -442,7 +439,7 @@ static void test_packet_s1_erasures_are_recovered_per_crc_block() {
 static void test_packet_s1_too_many_erasures_are_rejected() {
   const auto encoded = format_a_with_crc();
   auto raw = encode_s1_manchester(encoded);
-  // Nine erasures in one block, one above the search cap of eight, and again
+  // Nine erasures in one block, above the search cap (5), and again
   // past the L-field so the packet reaches the CRC stage at all.
   auto first = one_bit_positions(encoded, 8U, 12U * 8U, 9);
   for (size_t bit : first) make_manchester_erasure(raw, bit);
@@ -451,6 +448,53 @@ static void test_packet_s1_too_many_erasures_are_rejected() {
   auto frame = packet.convert_to_frame();
   check(!frame.has_value(), "S1 block above the erasure search cap is rejected");
   check(packet.drop_reason() == "dll_crc_failed", "S1 over-cap erasures retain CRC failure reason");
+}
+
+static std::vector<size_t> zero_bit_positions(const std::vector<uint8_t> &decoded,
+                                              size_t first_bit, size_t end_bit, size_t count) {
+  std::vector<size_t> out;
+  for (size_t bit = first_bit; bit < end_bit && out.size() < count; bit++)
+    if (((decoded[bit >> 3U] >> (7U - (bit & 7U))) & 1U) == 0) out.push_back(bit);
+  check(out.size() == count, "fixture contains enough zero bits for erasures");
+  return out;
+}
+
+static void test_packet_s1_l_field_erasure_is_recovered() {
+  // An invalid pair on a one bit of the L-field reads as 0, which used to size
+  // the frame wrongly before any recovery ran. The first block has a fixed
+  // size, so it is resolved first and L is read from the result.
+  const auto encoded = format_a_with_crc();
+  auto raw = encode_s1_manchester(encoded);
+  for (size_t bit : one_bit_positions(encoded, 0U, 8U, 1)) make_manchester_erasure(raw, bit);
+  Packet packet = make_packet(raw, -85, LinkMode::S1);
+  auto frame = packet.convert_to_frame();
+  check(frame.has_value(), "S1 erasure in the L-field is recovered");
+  if (frame) check(frame->as_raw() == base_frame_body(), "S1 L-field recovery restores exact frame");
+}
+
+static void test_packet_s1_over_cap_rejected_even_if_crc_passes() {
+  // Nine invalid pairs on zero bits: reading them as 0 restores the block, so
+  // its CRC passes as it stands. A block that damaged must not be trusted on
+  // the CRC alone (the CRC-16 blind spot is all that would stand guard).
+  const auto encoded = format_a_with_crc();
+  auto raw = encode_s1_manchester(encoded);
+  for (size_t bit : zero_bit_positions(encoded, 8U, 12U * 8U, 9)) make_manchester_erasure(raw, bit);
+  Packet packet = make_packet(raw, -89, LinkMode::S1);
+  auto frame = packet.convert_to_frame();
+  check(!frame.has_value(), "S1 block over the erasure cap is rejected even when its CRC passes");
+  check(packet.drop_reason() == "dll_crc_failed", "S1 over-cap block with passing CRC reports CRC failure");
+}
+
+static void test_packet_s1_erasures_on_zero_bits_are_resolved() {
+  // Within the cap the same case is fine: the search finds exactly one
+  // assignment, the one that was sent.
+  const auto encoded = format_a_with_crc();
+  auto raw = encode_s1_manchester(encoded);
+  for (size_t bit : zero_bit_positions(encoded, 8U, 12U * 8U, 3)) make_manchester_erasure(raw, bit);
+  Packet packet = make_packet(raw, -85, LinkMode::S1);
+  auto frame = packet.convert_to_frame();
+  check(frame.has_value(), "S1 erasures on zero bits within the cap are resolved");
+  if (frame) check(frame->as_raw() == base_frame_body(), "S1 zero-bit erasure recovery restores exact frame");
 }
 
 static void test_packet_s1_field_erasures_from_2026_08_14() {
@@ -646,6 +690,9 @@ int main() {
   test_packet_s1_invalid_manchester_is_rejected();
   test_packet_s1_erasures_are_recovered_per_crc_block();
   test_packet_s1_too_many_erasures_are_rejected();
+  test_packet_s1_l_field_erasure_is_recovered();
+  test_packet_s1_over_cap_rejected_even_if_crc_passes();
+  test_packet_s1_erasures_on_zero_bits_are_resolved();
   test_packet_s1_field_erasures_from_2026_08_14();
   test_non_bcd_meter_id();
   test_forward_meter_whitelist();

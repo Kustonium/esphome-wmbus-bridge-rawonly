@@ -73,6 +73,7 @@ It does not:
 ## Quick start
 
 Use one of the YAML examples from `examples/`, then read the startup log before changing anything else.
+The [Home Assistant add-on](https://github.com/Kustonium/homeassistant-wmbus-mqtt-bridge) (1.6.33 or newer) can build that YAML for you in its **BOARD YAML** tab, also the radio part for your own (DIY) board.
 
 > **Requirements.** This component builds and runs on the ESP-IDF framework (every example uses it) and publishes to absolute MQTT topics of the form `wmbus/<topic_name>/telegram` — there is no configurable topic prefix.
 

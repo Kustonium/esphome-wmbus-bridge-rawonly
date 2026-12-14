@@ -152,12 +152,16 @@ wmbus_radio:
   # EN: Optional frequency override in MHz.
   #     T1/C1/both default: 868.950 MHz.
   #     S1 default: 868.300 MHz.
-  #     Keep this only if you intentionally want a fixed/manual value.
+  #     Set it only if you intentionally want a fixed/manual value: a value
+  #     written here wins over the mode default, so with listen_mode: s1 a
+  #     board left on 868.950 never hears S1.
   # PL: Opcjonalne ręczne ustawienie częstotliwości w MHz.
   #     Domyślnie T1/C1/both: 868.950 MHz.
   #     Domyślnie S1: 868.300 MHz.
-  #     Zostaw tylko wtedy, gdy świadomie chcesz wartość ręczną.
-  frequency: 868.950
+  #     Wpisz tylko wtedy, gdy świadomie chcesz wartość ręczną: wpisana
+  #     wartość wygrywa z domyślną dla trybu, więc z listen_mode: s1 płytka
+  #     zostawiona na 868.950 nigdy nie usłyszy S1.
+  # frequency: 868.950
 
   cs_pin: GPIO4
 
