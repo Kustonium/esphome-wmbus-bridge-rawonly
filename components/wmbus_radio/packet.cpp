@@ -513,19 +513,32 @@ static bool manchester_decode_s_mode_(const std::vector<uint8_t> &raw, size_t bi
 // block. It bounds the work (2^N CRC checks) and, more importantly, the risk:
 // when a burst also swaps whole pairs into valid but wrong bits, the frame that
 // was sent is not among the assignments, and each one tried is another
-// 1-in-65536 chance that a wrong one fits the CRC. tests/host/sim_s1_repair.cpp,
-// through convert_to_frame(), 2M frames with 32-chip bursts: limit 8 (until
-// 2026-12) accepted 101 wrong frames, 6 accepted 7, 5 none; 5 also gave none
-// with 16- and 64-chip bursts, a chip error rate of 0.01 and pure noise (2M
-// each). The price is at high error rates only: a chip error rate of 0.005
-// keeps 97.3% of frames (98.4% at 8), 0.01 keeps 75% (93%). A guard against
-// adjacent invalid pairs was tried instead and cost more for the same safety.
-// Overridable at build time only so the simulator can compare limits; the
-// firmware never sets it.
+// 1-in-65536 chance that a wrong one fits the CRC.
+//
+// Up to S1_DENSE_ERASURES invalid pairs may sit anywhere. Above that, up to the
+// maximum, they have to be spread out: no more than 2 in any 8 consecutive
+// pairs. Weak signal damages single chips all over the block; a burst or a
+// colliding transmitter leaves a cluster, and that is the case where the sent
+// frame is missing from the candidates.
+//
+// tests/host/sim_s1_repair.cpp, wrong frames accepted (32- and 48-chip bursts,
+// 2M frames each, together / chip error rate 0.015, 1M frames):
+//   limit 5                 4 /  0      limit 7                114 /  6
+//   limit 6                29 /  3      limit 8                445 / 11
+//   limit 7, spread rule    4 /  5   <- used
+// Pure noise gave none anywhere. Frames recovered at a chip error rate of 0.01:
+// 74.8% at 5, 89.2% at 7 with the rule, 91.5% without it. On a day of real S1
+// frames from one board (328 accepted, 1207 dropped) the rule adds 45 frames.
+// Overridable at build time only so the simulator can compare; the firmware
+// never sets them.
 #ifndef WMBUS_S1_MAX_ERASURES_PER_BLOCK
-#define WMBUS_S1_MAX_ERASURES_PER_BLOCK 5
+#define WMBUS_S1_MAX_ERASURES_PER_BLOCK 7
+#endif
+#ifndef WMBUS_S1_DENSE_ERASURES
+#define WMBUS_S1_DENSE_ERASURES 5
 #endif
 static constexpr size_t S1_MAX_ERASURES_PER_BLOCK = WMBUS_S1_MAX_ERASURES_PER_BLOCK;
+static constexpr size_t S1_DENSE_ERASURES = WMBUS_S1_DENSE_ERASURES;
 
 static inline void set_msb_bit_(std::vector<uint8_t> &data, size_t bit, bool value) {
   const uint8_t mask = (uint8_t) (0x80U >> (bit & 7U));
@@ -585,6 +598,11 @@ static bool recover_s1_block_(std::vector<uint8_t> &data, size_t start, size_t d
   result.worst_block = std::max<uint8_t>(result.worst_block, (uint8_t) std::min<size_t>(block_erasures.size(), 255));
   if (block_erasures.empty()) return format_a_block_crc_ok_(data, start, data_len, crc_pos);
   if (block_erasures.size() > S1_MAX_ERASURES_PER_BLOCK) return false;
+  if (block_erasures.size() > S1_DENSE_ERASURES) {
+    // Positions are ascending: a third one within 8 pairs of the first = cluster.
+    for (size_t i = 2; i < block_erasures.size(); i++)
+      if (block_erasures[i] - block_erasures[i - 2] < 8) return false;
+  }
 
   const std::vector<uint8_t> original(data.begin() + start, data.begin() + crc_pos + 2U);
   std::vector<uint8_t> unique;

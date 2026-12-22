@@ -342,6 +342,15 @@ wmbus_radio:
   #     zastępcza nie jest wysyłana. Dodatek wMBus MQTT Bridge robi z tego
   #     osobną encję siły sygnału dla każdej płytki, co pozwala je porównać.
   # publish_rssi: true  # default: false
+  # EN: Spectrum scanner for the add-on's Spectrum analyzer tab: on request the
+  #     board sweeps the 868 MHz band and receives NO frames for that time
+  #     (10-900 s), then goes back to reception by itself.
+  #     See docs/CONFIG_REFERENCE_MINIMAL.md#spectrum-scanner.
+  # PL: Skaner widma dla zakładki Analizator widma w dodatku: na polecenie
+  #     płytka przemiata pasmo 868 MHz i przez ten czas (10-900 s) NIE odbiera
+  #     ramek, potem sama wraca do odbioru.
+  #     Patrz docs/CONFIG_REFERENCE_MINIMAL_PL.md#skaner-widma.
+  # spectrum_scanner: true  # default: false
   # EN: Language of the device log: en or pl. MQTT payloads are not affected.
   # PL: Język logu płytki: en albo pl. Nie zmienia danych w MQTT.
   # log_language: pl  # default: en

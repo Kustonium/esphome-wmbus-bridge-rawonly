@@ -21,7 +21,10 @@ using esphome::wmbus_radio::LinkMode;
 using esphome::wmbus_radio::Packet;
 
 #ifndef WMBUS_S1_MAX_ERASURES_PER_BLOCK
-#define WMBUS_S1_MAX_ERASURES_PER_BLOCK 5
+#define WMBUS_S1_MAX_ERASURES_PER_BLOCK 7
+#endif
+#ifndef WMBUS_S1_DENSE_ERASURES
+#define WMBUS_S1_DENSE_ERASURES 5
 #endif
 
 namespace {
@@ -166,13 +169,13 @@ int main(int argc, char **argv) {
 
   std::vector<Model> models;
   for (int k : {1, 2, 3, 4, 6}) models.push_back({Model::EXACT, 0, k, std::to_string(k) + " chip(s) flipped"});
-  for (double p : {0.0005, 0.001, 0.002, 0.005, 0.01})
+  for (double p : {0.0005, 0.001, 0.002, 0.005, 0.01, 0.015, 0.02})
     models.push_back({Model::BER, p, 0, "BER " + std::to_string(p).substr(0, 6)});
-  for (int k : {8, 16, 32, 64}) models.push_back({Model::BURST, 0.5, k, "burst " + std::to_string(k) + " chips"});
+  for (int k : {8, 16, 32, 48, 64}) models.push_back({Model::BURST, 0.5, k, "burst " + std::to_string(k) + " chips"});
   models.push_back({Model::NOISE, 0, 0, "noise (false trigger)"});
 
-  std::printf("S1 erasure recovery via Packet::convert_to_frame()  max_erasures_per_block=%d  seed=%" PRIu64
-              "  trials/model=%" PRIu64 "\n\n", WMBUS_S1_MAX_ERASURES_PER_BLOCK, seed, trials);
+  std::printf("S1 erasure recovery via Packet::convert_to_frame()  max_erasures_per_block=%d  dense=%d  seed=%" PRIu64
+              "  trials/model=%" PRIu64 "\n\n", WMBUS_S1_MAX_ERASURES_PER_BLOCK, WMBUS_S1_DENSE_ERASURES, seed, trials);
   std::printf("plain = no invalid pair, CRCs fine; recovered = invalid pairs resolved by the CRCs;\n"
               "WRONG = accepted with recovery but differs from what was sent; wrong* = same without\n"
               "any invalid pair (CRC blind spot); noise: any frame accepted counts as WRONG.\n\n");

@@ -3,12 +3,16 @@
 #include "log_lang.h"
 #include "decode3of6.h"
 #include "frame_length.h"
+#include "spectrum.h"
 
 #include "esphome/core/log.h"
 #include "esphome/core/hal.h"
 
 #include <algorithm>
 #include <cstring>
+
+#include "esp_rom_sys.h"
+#include "esp_timer.h"
 
 namespace esphome {
 namespace wmbus_radio {
@@ -494,6 +498,14 @@ void SX1262::log_s1_frame_start_(const std::vector<uint8_t> &raw) {
 void SX1262::wait_while_busy_() {
   if (this->busy_pin_ == nullptr)
     return;
+  if (this->busy_fast_) {
+    // BUSY falls within microseconds, but the sleep below lasts until the next
+    // 1 ms tick: several ms per scan point, and about 10 ms after every frame
+    // before the receiver listened again. Both callers sleep by themselves (once
+    // per point, or waiting for the next frame), so the idle task still runs.
+    for (int i = 0; i < 100 && this->busy_pin_->digital_read(); i++)
+      esp_rom_delay_us(5);
+  }
   const uint32_t start = millis();
   while (this->busy_pin_->digital_read()) {
     if ((millis() - start) > 200) {
@@ -832,6 +844,7 @@ void SX1262::configure_irq_params_() {
 // After RX_DONE, reads payload length + start pointer, loads rx_buffer_, caches RSSI.
 // ---------------------------------------------------------------------------
 bool SX1262::load_rx_buffer_() {
+  FastBusy fast(this->busy_fast_);
   if (!this->has_rx_done_())
     return false;
 
@@ -852,8 +865,9 @@ bool SX1262::load_rx_buffer_() {
   this->delegate_->transfer(CMD_READ_BUFFER);
   this->delegate_->transfer(start_ptr);
   (void) this->delegate_->transfer(0x00);
-  for (size_t i = 0; i < this->rx_buffer_.size(); i++)
-    this->rx_buffer_[i] = this->delegate_->transfer(0x00);
+  // One block instead of 255 single-byte transfers: each of those costs far more
+  // than its 4 us on the wire. Same bytes on the bus (the buffer is all zeros).
+  this->delegate_->transfer(this->rx_buffer_.data(), this->rx_buffer_.size());
   this->delegate_->end_transaction();
   this->wait_while_busy_();
 
@@ -1555,24 +1569,10 @@ void SX1262::setup() {
     this->rf_params_str_ = buf;
   }
 
-  this->cmd_write_(CMD_SET_MODULATION_PARAMS,
-                   {(uint8_t) ((br >> 16) & 0xFF), (uint8_t) ((br >> 8) & 0xFF), (uint8_t) (br & 0xFF),
-                    GFSK_PULSE_SHAPE_BT_0_5, rx_bw, (uint8_t) ((fdev >> 16) & 0xFF),
-                    (uint8_t) ((fdev >> 8) & 0xFF), (uint8_t) (fdev & 0xFF)});
-
-  // Packet params
-  const uint16_t preamble_bits = 64;
-  const uint8_t preamble_msb = (uint8_t) ((preamble_bits >> 8) & 0xFF);
-  const uint8_t preamble_lsb = (uint8_t) (preamble_bits & 0xFF);
-
-  // Always FIX_LEN for WMBus.
-  const uint8_t pkt_len_mode = GFSK_PACKET_FIX_LEN;
-  this->cmd_write_(CMD_SET_PACKET_PARAMS,
-                   {preamble_msb, preamble_lsb, (uint8_t) this->preamble_detector_,
-                    S1_SYNC_WORD_BITS_OR_DEFAULT(this->listen_mode_),
-                    GFSK_ADDRESS_FILT_OFF, pkt_len_mode,
-                    0xFF,  // max payload
-                    GFSK_CRC_OFF, GFSK_WHITENING_OFF});
+  this->rx_br_ = br;
+  this->rx_fdev_ = fdev;
+  this->rx_bw_ = rx_bw;
+  this->send_gfsk_params_();
 
   // IRQ routing -> DIO1.
   // Keep the fast RX_DONE-only path by default. When adaptive long-stream hold
@@ -1610,6 +1610,32 @@ void SX1262::setup() {
   // later. radio_recv does not exist yet, so nothing else is on the bus.
   this->capture_boot_status_();
   ESP_LOGV(TAG, "SX1262 setup done");
+}
+
+// ---------------------------------------------------------------------------
+// send_gfsk_params_: the modulation and packet parameters of frame reception.
+// ---------------------------------------------------------------------------
+void SX1262::send_gfsk_params_() {
+  const uint32_t br = this->rx_br_;
+  const uint32_t fdev = this->rx_fdev_;
+  this->cmd_write_(CMD_SET_MODULATION_PARAMS,
+                   {(uint8_t) ((br >> 16) & 0xFF), (uint8_t) ((br >> 8) & 0xFF), (uint8_t) (br & 0xFF),
+                    GFSK_PULSE_SHAPE_BT_0_5, this->rx_bw_, (uint8_t) ((fdev >> 16) & 0xFF),
+                    (uint8_t) ((fdev >> 8) & 0xFF), (uint8_t) (fdev & 0xFF)});
+
+  // Packet params
+  const uint16_t preamble_bits = 64;
+  const uint8_t preamble_msb = (uint8_t) ((preamble_bits >> 8) & 0xFF);
+  const uint8_t preamble_lsb = (uint8_t) (preamble_bits & 0xFF);
+
+  // Always FIX_LEN for WMBus.
+  const uint8_t pkt_len_mode = GFSK_PACKET_FIX_LEN;
+  this->cmd_write_(CMD_SET_PACKET_PARAMS,
+                   {preamble_msb, preamble_lsb, (uint8_t) this->preamble_detector_,
+                    S1_SYNC_WORD_BITS_OR_DEFAULT(this->listen_mode_),
+                    GFSK_ADDRESS_FILT_OFF, pkt_len_mode,
+                    0xFF,  // max payload
+                    GFSK_CRC_OFF, GFSK_WHITENING_OFF});
 }
 
 // ---------------------------------------------------------------------------
@@ -1779,6 +1805,7 @@ void SX1262::log_reg_status() {
 // restart_rx: re-arm the receiver for the next WMBus frame.
 // ---------------------------------------------------------------------------
 void SX1262::restart_rx() {
+  FastBusy fast(this->busy_fast_);
   if (this->listen_mode_ == LISTEN_MODE_S1) {
     this->set_s1_sync_word_();
     this->cmd_write_(CMD_CLEAR_IRQ_STATUS, {0xFF, 0xFF});
@@ -1922,6 +1949,78 @@ bool SX1262::read_channel_rssi_dbm(int8_t *out) {
 }
 
 const char *SX1262::get_name() { return TAG; }
+
+// ---------------------------------------------------------------------------
+// Spectrum scanner (spectrum.h, transceiver.h)
+// ---------------------------------------------------------------------------
+// Datasheet SX1261/2 Rev 2.2. GetRssiInst (0x15, 13.5.4) answers the live RSSI
+// as -RssiInst/2 dBm. Filter 0x0D = RX_BW_29300 (Table 13-45), the same width
+// as on the LR1121, so both let in the same amount of noise. The first RSSI
+// is there 388 us after the receiver starts, i.e. after BUSY falls, and a new
+// one every 32 us (Table 13-82); spectrum_read() waits for the rest of it,
+// because the caller's vTaskDelay(1) can end much sooner than 1 ms.
+// That delay is given for entering RX, so every point is standby -> frequency
+// -> RX; SetRfFrequency sets the IF offset by itself (13.4.1).
+static constexpr uint8_t SPECTRUM_BW_CODE = 0x0D;   // RX_BW_29300
+static constexpr uint32_t SPECTRUM_BW_HZ = 29300;
+static constexpr int64_t SPECTRUM_SETTLE_US = 450;  // RSSI delay 388 us + margin
+// Bitrate and deviation only have to fit the filter (2*fdev + bitrate below
+// 29.3 kHz); nothing is demodulated while scanning.
+static constexpr uint32_t SPECTRUM_BR = (XTAL_FREQ * 32UL) / 9600UL;
+static constexpr uint32_t SPECTRUM_FDEV = (uint32_t) ((5000ULL << 25) / XTAL_FREQ);
+
+uint32_t SX1262::spectrum_begin() {
+  this->busy_fast_ = true;
+  // STDBY_XOSC keeps the crystal or TCXO running between the points.
+  this->cmd_write_(CMD_SET_STANDBY, {STANDBY_XOSC});
+  this->cmd_write_(CMD_SET_MODULATION_PARAMS,
+                   {(uint8_t) (SPECTRUM_BR >> 16), (uint8_t) (SPECTRUM_BR >> 8), (uint8_t) SPECTRUM_BR,
+                    GFSK_PULSE_SHAPE_NONE, SPECTRUM_BW_CODE, (uint8_t) (SPECTRUM_FDEV >> 16),
+                    (uint8_t) (SPECTRUM_FDEV >> 8), (uint8_t) SPECTRUM_FDEV});
+  // No interrupts while scanning: a sync word matched in noise must not wake
+  // the receiver task as if a frame had arrived. restart_rx() in spectrum_end()
+  // sets the mask back.
+  this->cmd_write_(CMD_SET_DIO_IRQ_PARAMS, {0, 0, 0, 0, 0, 0, 0, 0});
+  this->cmd_write_(CMD_CLEAR_IRQ_STATUS, {0xFF, 0xFF});
+  this->rx_loaded_ = false;
+  this->rx_idx_ = 0;
+  this->rx_len_ = 0;
+  return SPECTRUM_BW_HZ;
+}
+
+void SX1262::spectrum_tune(uint32_t freq_hz) {
+  this->cmd_write_(CMD_SET_STANDBY, {STANDBY_XOSC});
+  this->set_rf_frequency_(freq_hz);
+  // cmd_write_() returns when BUSY falls; the RSSI settles from there.
+  this->cmd_write_(CMD_SET_RX, {0xFF, 0xFF, 0xFF});
+  this->spectrum_rx_us_ = esp_timer_get_time();
+}
+
+bool SX1262::spectrum_read(float *dbm) {
+  const int64_t left_us = SPECTRUM_SETTLE_US - (esp_timer_get_time() - this->spectrum_rx_us_);
+  if (left_us > 0)
+    esp_rom_delay_us((uint32_t) left_us);
+  uint8_t a = 0, b = 0;
+  this->cmd_read_(CMD_GET_RSSI_INST, {}, &a, 1);
+  this->cmd_read_(CMD_GET_RSSI_INST, {}, &b, 1);
+  // Not read_rssi_inst_dbm_(): that one rounds to whole dB and stops at -125.
+  // 0 and the rest of the impossible top of the scale = no reading.
+  if (a < RSSI_RAW_MIN_PLAUSIBLE || b < RSSI_RAW_MIN_PLAUSIBLE)
+    return false;
+  *dbm = spectrum::mean_rssi_dbm(a, b);
+  return true;
+}
+
+void SX1262::spectrum_end() {
+  this->busy_fast_ = false;
+  // Everything the scan changed, from the same values as setup(): frequency and
+  // modulation here, interrupts, sync word and RX in restart_rx(). RX gain, the
+  // GFSK register fixes, TCXO and calibration were not touched.
+  this->cmd_write_(CMD_SET_STANDBY, {STANDBY_XOSC});
+  this->set_rf_frequency_(this->configured_frequency_hz_);
+  this->send_gfsk_params_();
+  this->restart_rx();
+}
 
 }  // namespace wmbus_radio
 }  // namespace esphome

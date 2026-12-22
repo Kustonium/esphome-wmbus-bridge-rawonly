@@ -101,9 +101,8 @@ Nothing in the driver is a guess, but "documented" is not "verified":
 | TCXO before calibration | Datasheet §1.2.4 — with a TCXO the chip skips power-on calibration and the host must redo it. The vendor examples calibrate first. |
 | Sensitivity expectations | Datasheet Table 3-8: −103.5 dBm at 250 kb/s, −105 boosted; scaled to 100 kb/s that suggests roughly −106…−109 dBm, minus ~0.34 dB for the RF switch |
 
-## Not implemented
+## Spectrum scanner
 
-Spectrum scanning. The LR1121 can sweep 150–960 MHz with a fast RSSI read.
-This is a separate use from wM-Bus reception and requires a separate mode:
-scanning and receiving are mutually exclusive — the radio either measures
-the band or listens to it.
+`spectrum_scanner: true` sweeps 863–870 MHz on request from the add-on. Scanning
+and receiving are mutually exclusive: during a scan the board receives no frames.
+See [Spectrum scanner](../../docs/CONFIG_REFERENCE_MINIMAL.md#spectrum-scanner).

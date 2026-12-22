@@ -439,7 +439,7 @@ static void test_packet_s1_erasures_are_recovered_per_crc_block() {
 static void test_packet_s1_too_many_erasures_are_rejected() {
   const auto encoded = format_a_with_crc();
   auto raw = encode_s1_manchester(encoded);
-  // Nine erasures in one block, above the search cap (5), and again
+  // Nine erasures in one block, above the search cap (7), and again
   // past the L-field so the packet reaches the CRC stage at all.
   auto first = one_bit_positions(encoded, 8U, 12U * 8U, 9);
   for (size_t bit : first) make_manchester_erasure(raw, bit);
@@ -457,6 +457,25 @@ static std::vector<size_t> zero_bit_positions(const std::vector<uint8_t> &decode
     if (((decoded[bit >> 3U] >> (7U - (bit & 7U))) & 1U) == 0) out.push_back(bit);
   check(out.size() == count, "fixture contains enough zero bits for erasures");
   return out;
+}
+
+static void test_packet_s1_spread_rule_above_five_erasures() {
+  // Six or seven invalid pairs in a block are resolved when they are spread
+  // out (weak signal) and refused when three sit within 8 pairs (a burst).
+  const auto encoded = format_a_with_crc();
+  auto run = [&](const std::vector<size_t> &bits) {
+    auto raw = encode_s1_manchester(encoded);
+    for (size_t bit : bits) make_manchester_erasure(raw, bit);
+    Packet packet = make_packet(raw, -95, LinkMode::S1);
+    return packet.convert_to_frame();
+  };
+  auto spread = run({8U, 20U, 32U, 44U, 56U, 68U, 80U});
+  check(spread.has_value(), "S1 block with 7 spread erasures is resolved");
+  if (spread) check(spread->as_raw() == base_frame_body(), "S1 7 spread erasures restore exact frame");
+  check(!run({8U, 12U, 15U, 44U, 56U, 68U}).has_value(), "S1 block with 6 erasures, 3 of them clustered, is rejected");
+  check(run({8U, 12U, 16U, 44U, 56U, 68U}).has_value(), "S1 third erasure 8 pairs after the first is not a cluster");
+  check(run({8U, 9U, 10U, 11U, 12U}).has_value(), "S1 block with 5 clustered erasures is resolved as before");
+  check(!run({8U, 18U, 28U, 38U, 48U, 58U, 68U, 78U}).has_value(), "S1 block with 8 spread erasures is rejected");
 }
 
 static void test_packet_s1_l_field_erasure_is_recovered() {
@@ -690,6 +709,7 @@ int main() {
   test_packet_s1_invalid_manchester_is_rejected();
   test_packet_s1_erasures_are_recovered_per_crc_block();
   test_packet_s1_too_many_erasures_are_rejected();
+  test_packet_s1_spread_rule_above_five_erasures();
   test_packet_s1_l_field_erasure_is_recovered();
   test_packet_s1_over_cap_rejected_even_if_crc_passes();
   test_packet_s1_erasures_on_zero_bits_are_resolved();

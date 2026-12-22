@@ -24,6 +24,7 @@
 
 #include "packet.h"
 #include "runtime_settings.h"
+#include "spectrum.h"
 #include "transceiver.h"
 
 // Only pointers to these entity types are kept on Radio, and only the sensor/
@@ -79,6 +80,9 @@ public:
     this->publish_rssi_ = enabled;
     this->publish_rssi_opt_.set_yaml(enabled ? 1 : 0);
   }
+  // spectrum_scanner: true -> the board sweeps the band on request from
+  // wmbus/<topic>/spectrum/cmd (spectrum.h). LR1121 and SX1262.
+  void set_spectrum_scanner(bool enabled) { this->spectrum_enabled_ = enabled; }
 
   // Per-topic MQTT QoS (0/1/2). Defaults all preserve the pre-existing
   // hardcoded behaviour: telegram/rssi/health/diagnostics stayed at 0, the
@@ -890,6 +894,30 @@ protected:
   // (retained) once per boot, changed through <topic>/set/<key>.
   bool settings_subscribed_{false};
   bool settings_publish_pending_{true};
+
+  // Spectrum scanner (spectrum.h). The MQTT side runs in loop(); the sweep
+  // runs in the receiver task, which owns the radio, instead of
+  // receive_frame(). Hand-over: the command under spectrum_mux_ plus
+  // spectrum_start_req_; one finished second of data under spectrum_mux_.
+  bool spectrum_enabled_{false};
+  bool spectrum_subscribed_{false};
+  bool spectrum_state_published_{false};
+  std::atomic<bool> spectrum_start_req_{false};
+  std::atomic<bool> spectrum_stop_req_{false};
+  std::atomic<bool> spectrum_running_{false};
+  std::atomic<bool> spectrum_state_dirty_{true};
+  std::atomic<uint32_t> spectrum_end_ms_{0};
+  std::atomic<uint32_t> spectrum_bw_hz_{0};
+  spectrum::Command spectrum_cmd_{};      // under spectrum_mux_
+  spectrum::Command spectrum_running_cmd_{};  // under spectrum_mux_
+  std::string spectrum_frame_;            // under spectrum_mux_
+  bool spectrum_frame_ready_{false};      // under spectrum_mux_
+  std::string spectrum_error_;            // loop() only
+  uint32_t spectrum_state_last_ms_{0};
+  portMUX_TYPE spectrum_mux_ = portMUX_INITIALIZER_UNLOCKED;
+  void on_spectrum_cmd_(const std::string &payload);
+  void spectrum_mqtt_(uint32_t now_ms);
+  void run_spectrum_scan_();
   std::string topic_base_() const;
   // <diag>/settings and <diag>/config. They do not depend on diagnostic_mode:
   // with it off they go to <topic_base>/diag/... so a board can still be

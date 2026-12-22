@@ -21,6 +21,17 @@ Nie wchodzą do firmware ESPHome; uruchamia je CI albo lokalny kompilator hosta.
 
 Workflow `.github/workflows/ci.yml` kompiluje i uruchamia te testy na Ubuntu.
 
+## Skaner widma SX1262
+
+`tests/host/test_sx1262_spectrum.cpp` uruchamia prawdziwy sterownik SX1262 na
+symulowanym układzie (`tests/host/radio_stubs/` zastępuje ESPHome i ESP-IDF).
+Sprawdza polecenia i czas oczekiwania w każdym punkcie skanu oraz to, że po skanie
+każde ustawienie układu jest takie jak przed nim, we wszystkich trybach nasłuchu.
+
+`tests/host/test_sx1262_rearm.cpp` na tym samym symulowanym układzie mierzy, jak
+długo odbiornik jest głuchy po ramce, od RX_DONE do następnego SetRx, i sprawdza,
+czy ramka jest odczytana bez zmian.
+
 ## Symulator naprawy 3 z 6 dla T1
 
 `tests/host/sim_t1_repair.cpp` sprawdza `repair3of6_format_a()` (w
@@ -49,11 +60,12 @@ korektę bitów przez syndrom CRC (`dll_crc_repair.h`). Tryb C nie ma kodu
 liniowego, który wskazałby zły bit, więc mocno uszkodzony blok może zostać
 „poprawiony” w błędny; to badanie, nie do włączenia w obecnej postaci.
 
-`tests/host/sim_s1_repair.cpp` (`bash tests/host/run_sim_s1_repair.sh [--limit N]`)
+`tests/host/sim_s1_repair.cpp` (`bash tests/host/run_sim_s1_repair.sh [--limit N] [--dense N]`)
 mierzy odzyskiwanie złych par Manchestera w S1, które już jest w firmware, przez
 samo `Packet::convert_to_frame()`: losowe przesunięcie bitowe FIFO, obie
 polaryzacje, błędy chipów, serie i szum. `--limit` buduje go z innym
-`WMBUS_S1_MAX_ERASURES_PER_BLOCK` (firmware: 5) do porównania.
+`WMBUS_S1_MAX_ERASURES_PER_BLOCK` (firmware: 7) do porównania, a `--dense` z inną
+liczbą złych par, od której muszą być rozrzucone (firmware: powyżej 5).
 
 Nie powie, jak błędy rozkładają się w prawdziwym eterze; do tego potrzebny jest
 histogram z płytek. Naprawa nie jest jeszcze podłączona do odbioru.

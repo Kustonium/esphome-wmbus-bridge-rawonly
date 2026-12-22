@@ -2,6 +2,43 @@
 
 [Polska wersja](RELEASE_NOTES_PL.md)
 
+## SX1262: listens again sooner after a frame
+
+- With `long_gfsk_packets: false` (the default) an SX1262 board was deaf for about 32 ms from the start of every frame: 20.4 ms of the fixed 255-byte capture, then about 11 ms until the receiver was armed again, mostly 1 ms sleeps while waiting for the chip. A meter that sent in that time was lost, however strong. Measured on 2026-12-19 in a block of flats: of 86 strong frames sent 12–32 ms after another one, a T-Beam received 5; of those sent later, 98%. Two meters with almost the same interval can stay that close for hours, so one of them disappears for hours.
+- **The time after the capture is now about 1.4 ms instead of 11 ms** ([simulated chip](https://github.com/Kustonium/esphome-wmbus-bridge-rawonly/blob/main/tests/README.md)). The fixed 20.4 ms stays. Nothing changes while a frame is being received.
+- **Measured on a board on 2026-12-21** (XIAO ESP32-S3 + SX1262, with an SX1276 board as the reference, about 4 hours before and 4 hours after the update): of the frames sent 25–32 ms after another one it received none of 17 before and all 10 after (9 of the 10 from one pair of meters). The shortest gap after which it received a frame went from 32 ms to about 25 ms. Of the frames sent more than 40 ms after another one it received 93% both before and after, so ordinary reception did not get worse. A frame that starts less than about 25 ms after another one is still lost.
+- S1 and `long_gfsk_packets: true` also arm the receiver faster; reading a frame there is unchanged.
+
+---
+
+## SX1262: spectrum scanner
+
+- **`spectrum_scanner: true`** (default `false`) now also works with `radio_type: SX1262`: the same sweep, topics and limits as on the LR1121, for the Home Assistant add-on's **Spectrum analyzer** tab. It needs `busy_pin`. CC1101 and SX1276 still refuse the option. See **[Spectrum scanner](https://github.com/Kustonium/esphome-wmbus-bridge-rawonly/blob/main/docs/CONFIG_REFERENCE_MINIMAL.md#spectrum-scanner)**.
+- **During a scan that board receives no frames**; it ends after the requested time (10–900 s) or a stop and goes back to reception by itself.
+- Frame reception is unchanged. With the option off, an SX1262 board publishes once `{"available":false}` on `wmbus/<topic_name>/spectrum/state`, as the LR1121 does.
+- Host tests with a simulated chip check that after a scan every setting is the one it had before, in all listen modes. Measured on a board on 2026-12-21 (XIAO ESP32-S3 + SX1262, 101 points): **about 203 ms per sweep**, the same as on the LR1121 (205 ms); after the scan the board went back to reception without a restart.
+
+---
+
+## S1: more weak frames repaired
+
+- **Up to 7 bad bits per block are repaired (was 5), when they are spread out.** Above 5, no more than 2 of them may lie within 8 consecutive bits. Weak signal damages single bits all over a block; a burst of interference or two meters sending at once leaves a cluster, and such a block is refused as before.
+- On one day of S1 frames from one board (328 accepted) this adds 45 frames, about 14%.
+- Wrong frames accepted in the [simulator](https://github.com/Kustonium/esphome-wmbus-bridge-rawonly/blob/main/tests/README.md): 4 in 4M frames with 32- and 48-chip bursts, the same as with the limit of 5 (a plain limit of 7: 114). With a very weak signal (chip error rate 0.015) 5 in 1M instead of none.
+
+Firmware change for S1 only; T1 and C1 are not affected.
+
+---
+
+## LR1121: spectrum scanner
+
+- New option **`spectrum_scanner: true`** (default `false`). On request from the Home Assistant add-on's **Spectrum analyzer** tab the board sweeps the 868 MHz band (filter 29.3 kHz, up to 201 points within 863–870 MHz) and publishes the highest and the mean level of every point, after whole sweeps and at most every 250 ms. The add-on draws the spectrum and a waterfall and shows meters that send off their channel. Topics and limits: **[Spectrum scanner](https://github.com/Kustonium/esphome-wmbus-bridge-rawonly/blob/main/docs/CONFIG_REFERENCE_MINIMAL.md#spectrum-scanner)**.
+- **During a scan that board receives no frames.** It ends after the requested time (10–900 s) or a stop and goes back to reception by itself, with the settings it started with. Other boards keep receiving.
+- Nothing changes with the option off; an LR1121 without it publishes once `{"available":false}` on `wmbus/<topic_name>/spectrum/state`, so the add-on does not keep an old retained state.
+- First scans on the board (868.0–869.0 MHz, 101 points): 265 sweeps in 300 s, 11 ms per point, because every command slept 1 ms while waiting for the chip. The scan now looks at the BUSY line every 5 µs for the first 0.5 ms; frame reception is unchanged. Measured on the board on 2026-12-15 with the same range: **1461 sweeps in 300 s, 205 ms per sweep instead of 1130 ms** (2 ms per point), 5.5 times faster. The log line at the end of a scan gives the time of one sweep.
+
+---
+
 ## S1: safer recovery of damaged Manchester bits
 
 S1 frames with invalid Manchester pairs are repaired with the block CRCs. A new simulator that runs frames through the firmware's own decoder (see [tests](https://github.com/Kustonium/esphome-wmbus-bridge-rawonly/blob/main/tests/README.md)) found three ways a wrong frame could get through, all closed now:

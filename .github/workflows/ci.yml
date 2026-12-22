@@ -97,6 +97,36 @@ jobs:
             tests/host/test_cc1101_rx_control.cpp -o build/test_cc1101_rx_control
           ./build/test_cc1101_rx_control
 
+      - name: Test spectrum scanner command, levels and accumulator
+        run: |
+          g++ -std=c++17 -Wall -Wextra -Werror -Icomponents/wmbus_radio \
+            tests/host/test_spectrum.cpp -o build/test_spectrum
+          ./build/test_spectrum
+
+      # The real driver against a simulated chip: after a scan every setting of
+      # the radio must be the one it had before it.
+      - name: Test SX1262 spectrum scanner against a simulated chip
+        run: |
+          g++ -std=c++17 -Wall -Wextra -Wno-unused-parameter \
+            -Itests/host/radio_stubs -Itests/host -Icomponents/wmbus_radio \
+            tests/host/test_sx1262_spectrum.cpp \
+            components/wmbus_radio/transceiver_sx1262.cpp \
+            components/wmbus_radio/transceiver.cpp \
+            components/wmbus_radio/decode3of6.cpp \
+            -o build/test_sx1262_spectrum
+          ./build/test_sx1262_spectrum
+
+      - name: Test how fast the SX1262 listens again after a frame
+        run: |
+          g++ -std=c++17 -Wall -Wextra -Wno-unused-parameter \
+            -Itests/host/radio_stubs -Itests/host -Icomponents/wmbus_radio \
+            tests/host/test_sx1262_rearm.cpp \
+            components/wmbus_radio/transceiver_sx1262.cpp \
+            components/wmbus_radio/transceiver.cpp \
+            components/wmbus_radio/decode3of6.cpp \
+            -o build/test_sx1262_rearm
+          ./build/test_sx1262_rearm
+
   firmware-build:
     # Compile the real ESPHome firmware against THIS checkout for every
     # board/chip/core-count variant, so a change that builds on the host but
@@ -135,6 +165,12 @@ jobs:
           # Not a board variant: this one exists to put forward_meters through
           # real ESPHome validation. The examples never set it, so without this
           # entry only the default (empty) path is ever compiled.
+          # spectrum_scanner: true. The examples leave it off, so only this
+          # entry validates the option and builds a board with the scanner on.
+          - name: spectrum_scanner (LR1121 / esp32-s3)
+            config: tests/ci/spectrum_scanner_ci.yaml
+          - name: spectrum_scanner (SX1262 / esp32-s3)
+            config: tests/ci/spectrum_scanner_sx1262_ci.yaml
           - name: forward_meters schema (SX1276 / esp32)
             config: tests/ci/forward_meters_ci.yaml
           # repeater: true without mqtt:/wifi: - the only build without USE_MQTT,

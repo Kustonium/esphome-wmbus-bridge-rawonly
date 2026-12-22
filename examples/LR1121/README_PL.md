@@ -100,8 +100,8 @@ oznacza jeszcze potwierdzenia jej pomiarem:
 | TCXO przed kalibracją | §1.2.4 dokumentacji: z TCXO układ pomija kalibrację przy włączeniu, więc host musi ją powtórzyć; przykłady producenta kalibrują wcześniej |
 | Oczekiwana czułość | tabela 3-8: −103,5 dBm przy 250 kb/s, −105 ze wzmocnieniem; przeliczenie na 100 kb/s sugeruje około −106…−109 dBm, minus ~0,34 dB na przełączniku RF |
 
-## Niezrealizowane
+## Skaner widma
 
-Skanowanie widma. LR1121 potrafi przemiatać 150–960 MHz z szybkim odczytem
-RSSI. To osobne zastosowanie od odbioru wM-Bus i wymaga osobnego trybu:
-skanowanie oraz odbiór wykluczają się — radio albo mierzy pasmo, albo nasłuchuje.
+`spectrum_scanner: true` przemiata 863–870 MHz na polecenie z dodatku. Skanowanie
+i odbiór wykluczają się: w trakcie skanu płytka nie odbiera ramek.
+Patrz [Skaner widma](../../docs/CONFIG_REFERENCE_MINIMAL_PL.md#skaner-widma).

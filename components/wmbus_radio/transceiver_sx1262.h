@@ -141,6 +141,10 @@ class SX1262 : public RadioTransceiver {
   optional<uint8_t> read() override;
   int8_t get_rssi() override;
   bool read_channel_rssi_dbm(int8_t *out) override;
+  uint32_t spectrum_begin() override;
+  void spectrum_tune(uint32_t freq_hz) override;
+  bool spectrum_read(float *dbm) override;
+  void spectrum_end() override;
   bool take_rssi_diag(RssiDiag &out) override;
   const char *get_name() override;
   // Prints the boot snapshot only. Must not touch SPI: it runs in the main task
@@ -196,6 +200,9 @@ class SX1262 : public RadioTransceiver {
                          uint16_t trigger_irq = 0, const char *exit_reason = "n/a");
 
   void set_rf_frequency_(uint32_t freq_hz);
+  // SetModulationParams + SetPacketParams for frame reception. setup() works
+  // the three values below out; the spectrum scanner sends them again at its end.
+  void send_gfsk_params_();
   void set_sync_word_(uint8_t sync2);
   void set_s1_sync_word_();
 
@@ -259,6 +266,24 @@ class SX1262 : public RadioTransceiver {
 
   // Optional external RF switch gate (Wio-SX1262 pin 1, RF_SW).
   InternalGPIOPin *rf_sw_pin_{nullptr};
+
+  // SetModulationParams of frame reception: bitrate and deviation in chip units,
+  // bandwidth code. Set in setup(), sent by send_gfsk_params_().
+  uint32_t rx_br_{0};
+  uint32_t rx_fdev_{0};
+  uint8_t rx_bw_{0};
+
+  // wait_while_busy_() looks at BUSY every 5 us first instead of sleeping 1 ms:
+  // while scanning, and between the end of a frame and the next SetRx (the
+  // receiver is deaf there). Never while a frame is being streamed.
+  bool busy_fast_{false};
+  struct FastBusy {
+    explicit FastBusy(bool &flag) : flag(flag), before(flag) { flag = true; }
+    ~FastBusy() { this->flag = this->before; }
+    bool &flag;
+    bool before;
+  };
+  int64_t spectrum_rx_us_{0};    // when the receiver was started at this point
 
   std::vector<uint8_t> rx_buffer_{};
   size_t rx_idx_{0};

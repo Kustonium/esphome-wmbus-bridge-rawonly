@@ -356,6 +356,12 @@
       "type": "boolean"
     },
     {
+      "name": "spectrum_scanner",
+      "required": false,
+      "default": false,
+      "type": "boolean"
+    },
+    {
       "name": "forward_meters",
       "required": false,
       "default": [],
