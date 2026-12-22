@@ -23,6 +23,17 @@ included in ESPHome firmware and are only run by CI or a local host compiler.
 The GitHub workflow at `.github/workflows/ci.yml` compiles and runs these tests
 on Ubuntu.
 
+## SX1262 Spectrum Scanner
+
+`tests/host/test_sx1262_spectrum.cpp` runs the real SX1262 driver against a
+simulated chip (`tests/host/radio_stubs/` stands in for ESPHome and ESP-IDF). It
+checks the commands and the wait of every scan point, and that after a scan every
+setting of the chip is the one it had before, in all listen modes.
+
+`tests/host/test_sx1262_rearm.cpp` uses the same simulated chip to measure how
+long the receiver stays deaf after a frame, from RX_DONE to the next SetRx, and
+checks that the frame is read unchanged.
+
 ## T1 3-of-6 Repair Simulator
 
 `tests/host/sim_t1_repair.cpp` checks `repair3of6_format_a()` (in
@@ -51,11 +62,12 @@ and measures bit correction by CRC syndrome (`dll_crc_repair.h`). Mode C has no
 line code to point at the bad bit, so a heavily damaged block can be "corrected"
 into a wrong one; this is research, not meant to be switched on as it is.
 
-`tests/host/sim_s1_repair.cpp` (`bash tests/host/run_sim_s1_repair.sh [--limit N]`)
+`tests/host/sim_s1_repair.cpp` (`bash tests/host/run_sim_s1_repair.sh [--limit N] [--dense N]`)
 measures the S1 Manchester erasure recovery that is already in the firmware,
 through `Packet::convert_to_frame()` itself: random FIFO bit offset, both
 polarities, chip errors, bursts and noise. `--limit` builds it with another
-`WMBUS_S1_MAX_ERASURES_PER_BLOCK` (firmware: 5) to compare.
+`WMBUS_S1_MAX_ERASURES_PER_BLOCK` (firmware: 7) to compare, `--dense` with another
+count above which the bad pairs have to be spread out (firmware: 5).
 
 It cannot say how errors are distributed in the real ether; that takes a
 histogram from the boards. The repair is not wired into reception yet.

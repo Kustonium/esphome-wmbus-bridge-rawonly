@@ -2,6 +2,43 @@
 
 [English version](RELEASE_NOTES.md)
 
+## SX1262: szybszy powrót do nasłuchu po ramce
+
+- Przy `long_gfsk_packets: false` (domyślnie) płytka z SX1262 była głucha przez ok. 32 ms od początku każdej ramki: 20,4 ms stałego nagrania 255 bajtów, a potem ok. 11 ms do ponownego włączenia odbiornika, głównie na uśpieniach po 1 ms w oczekiwaniu na układ. Licznik, który nadał w tym czasie, przepadał niezależnie od siły sygnału. Zmierzone 2026-12-19 w bloku: z 86 mocnych ramek nadanych 12–32 ms po innej T-Beam odebrał 5, z nadanych później 98%. Dwa liczniki o prawie równym okresie potrafią trzymać się tak blisko godzinami i wtedy jeden z nich na godziny znika.
+- **Czas po nagraniu to teraz ok. 1,4 ms zamiast 11 ms** ([symulowany układ](https://github.com/Kustonium/esphome-wmbus-bridge-rawonly/blob/main/tests/README_PL.md)). Stałe 20,4 ms zostaje. W trakcie odbioru ramki nic się nie zmienia.
+- **Zmierzone na płytce 2026-12-21** (XIAO ESP32-S3 + SX1262, wzorzec: płytka z SX1276, ok. 4 godziny przed aktualizacją i 4 godziny po niej): z ramek nadanych 25–32 ms po innej odebrała przed zmianą 0 z 17, a po zmianie 10 z 10 (9 z tych 10 od jednej pary liczników). Najkrótszy odstęp, po którym odebrała ramkę, spadł z 32 ms do ok. 25 ms. Z ramek nadanych ponad 40 ms po innej odebrała 93% przed zmianą i 93% po niej, więc zwykły odbiór się nie pogorszył. Ramka, która zaczyna się wcześniej niż ok. 25 ms po innej, nadal przepada.
+- S1 i `long_gfsk_packets: true` też szybciej włączają odbiornik; sam odczyt ramki jest tam bez zmian.
+
+---
+
+## SX1262: skaner widma
+
+- **`spectrum_scanner: true`** (domyślnie `false`) działa teraz także z `radio_type: SX1262`: to samo przemiatanie, tematy i limity co na LR1121, dla zakładki **Analizator widma** w dodatku Home Assistant. Wymaga `busy_pin`. CC1101 i SX1276 nadal odrzucają tę opcję. Patrz **[Skaner widma](https://github.com/Kustonium/esphome-wmbus-bridge-rawonly/blob/main/docs/CONFIG_REFERENCE_MINIMAL_PL.md#skaner-widma)**.
+- **W trakcie skanu ta płytka nie odbiera ramek**; kończy po zadanym czasie (10–900 s) albo na stop i sama wraca do odbioru.
+- Odbiór ramek się nie zmienia. Z wyłączoną opcją płytka z SX1262 publikuje raz `{"available":false}` na `wmbus/<topic_name>/spectrum/state`, tak jak LR1121.
+- Testy na komputerze z symulowanym układem sprawdzają, że po skanie każde ustawienie jest takie jak przed nim, we wszystkich trybach nasłuchu. Zmierzone na płytce 2026-12-21 (XIAO ESP32-S3 + SX1262, 101 punktów): **ok. 203 ms na przebieg**, tyle co na LR1121 (205 ms); po skanie płytka wróciła do odbioru bez restartu.
+
+---
+
+## S1: więcej naprawionych słabych ramek
+
+- **Naprawianych jest do 7 złych bitów na blok (było 5), jeśli są rozrzucone.** Powyżej 5 w żadnych 8 kolejnych bitach nie może ich być więcej niż 2. Słaby sygnał psuje pojedyncze bity w całym bloku; zakłócenie albo dwa liczniki nadające naraz zostawiają skupisko i taki blok jest odrzucany jak dotąd.
+- Na dobie ramek S1 z jednej płytki (328 przyjętych) daje to 45 ramek więcej, ok. 14%.
+- Błędne ramki przyjęte w [symulatorze](https://github.com/Kustonium/esphome-wmbus-bridge-rawonly/blob/main/tests/README_PL.md): 4 na 4 mln ramek z seriami 32 i 48 chipów, tyle samo co przy limicie 5 (sam limit 7: 114). Przy bardzo słabym sygnale (stopa błędów chipów 0,015) 5 na 1 mln zamiast żadnej.
+
+Zmiana w firmware tylko dla S1; T1 i C1 bez zmian.
+
+---
+
+## LR1121: skaner widma
+
+- Nowa opcja **`spectrum_scanner: true`** (domyślnie `false`). Na polecenie z zakładki **Analizator widma** w dodatku Home Assistant płytka przemiata pasmo 868 MHz (filtr 29,3 kHz, do 201 punktów w 863–870 MHz) i publikuje najwyższy i średni poziom każdego punktu, po całych przebiegach i nie częściej niż co 250 ms. Dodatek rysuje widmo i wodospad i pokazuje liczniki nadające poza swoim kanałem. Tematy i limity: **[Skaner widma](https://github.com/Kustonium/esphome-wmbus-bridge-rawonly/blob/main/docs/CONFIG_REFERENCE_MINIMAL_PL.md#skaner-widma)**.
+- **W trakcie skanu ta płytka nie odbiera ramek.** Kończy po zadanym czasie (10–900 s) albo na stop i sama wraca do odbioru, z ustawieniami, z którymi wystartowała. Pozostałe płytki odbierają dalej.
+- Z wyłączoną opcją nic się nie zmienia; LR1121 bez niej publikuje raz `{"available":false}` na `wmbus/<topic_name>/spectrum/state`, żeby dodatek nie trzymał starego stanu.
+- Pierwsze skany na płytce (868,0–869,0 MHz, 101 punktów): 265 przebiegów w 300 s, 11 ms na punkt, bo każda komenda spała 1 ms, czekając na układ. Teraz w trakcie skanu płytka przez pierwsze 0,5 ms sprawdza linię BUSY co 5 µs; odbiór ramek bez zmian. Zmierzone na płytce 15.12.2026 w tym samym zakresie: **1461 przebiegów w 300 s, 205 ms na przebieg zamiast 1130 ms** (2 ms na punkt), czyli 5,5 raza szybciej. Czas jednego przebiegu podaje linia logu na końcu skanu.
+
+---
+
 ## S1: bezpieczniejsze odzyskiwanie uszkodzonych bitów Manchestera
 
 Ramki S1 z błędnymi parami Manchestera są naprawiane za pomocą CRC bloków. Nowy symulator, który przepuszcza ramki przez dekoder samego firmware (zob. [testy](https://github.com/Kustonium/esphome-wmbus-bridge-rawonly/blob/main/tests/README_PL.md)), znalazł trzy drogi, którymi mogła przejść błędna ramka. Wszystkie są zamknięte:

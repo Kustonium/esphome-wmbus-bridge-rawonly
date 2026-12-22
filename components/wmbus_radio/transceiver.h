@@ -76,6 +76,16 @@ public:
   // Returns false when the radio cannot answer; the caller must then simply not
   // sample, rather than fall back to something that looks like an answer.
   virtual bool read_channel_rssi_dbm(int8_t *out) { return false; }
+  // Spectrum scanner (spectrum.h). Called only from the receiver task, so the
+  // radio is never touched from two places. begin() leaves frame reception and
+  // sets the narrow filter (bandwidth in Hz returned, 0 = no scanner);
+  // tune() moves the receiver to one frequency, read() gives its live RSSI -
+  // split so the caller can yield while the receiver settles; end() goes back
+  // to the full receive configuration and arms RX again.
+  virtual uint32_t spectrum_begin() { return 0; }
+  virtual void spectrum_tune(uint32_t freq_hz) {}
+  virtual bool spectrum_read(float *dbm) { return false; }
+  virtual void spectrum_end() {}
   // Optional SX1276-style early abort hooks / diagnostics.
   virtual bool supports_weak_partial_start_abort() const { return false; }
   virtual bool consume_rx_abort_request() { return false; }

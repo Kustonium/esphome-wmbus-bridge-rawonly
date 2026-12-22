@@ -23,6 +23,8 @@
 #include <cstdlib>
 #include <memory>
 #include <cinttypes>
+#include <ctime>
+#include <sys/time.h>
 
 // Optional: publish diagnostics via ESPHome MQTT if mqtt component is present.
 #include "mqtt_access.h"
@@ -876,6 +878,7 @@ if (!this->boot_log_done_ && this->radio != nullptr) {
       this->settings_publish_pending_ = false;
       this->publish_settings_();
     }
+    this->spectrum_mqtt_(loop_now_ms);
   }
 
   if (this->dev_err_cleared_pending_ && mqtt != nullptr && mqtt->is_connected() && !this->diag_topic_.empty()) {
@@ -1436,6 +1439,9 @@ void Radio::receive_frame() {
       hop_waited += slice_ms;
       if (poll_ms != 0 && hop_waited < hop_ms) this->radio->service_idle_rx();
     }
+    // A scan request wakes this task (on_spectrum_cmd_); leave before the
+    // wakeup is counted or treated as a frame. receiver_task() runs the scan.
+    if (this->spectrum_start_req_.load(std::memory_order_acquire)) return;
     if (notified) {
       got_irq = true;
       this->diag_rx_path_.irq_fired++;
@@ -1838,8 +1844,12 @@ bool Radio::noise_floor_dbm_(int32_t *out) const {
 }
 
 void Radio::receiver_task(Radio *arg) {
-  while (true)
-    arg->receive_frame();
+  while (true) {
+    if (arg->spectrum_start_req_.load(std::memory_order_acquire))
+      arg->run_spectrum_scan_();
+    else
+      arg->receive_frame();
+  }
 }
 
 void Radio::add_frame_handler(std::function<void(Frame *)> &&callback) {
@@ -2133,6 +2143,160 @@ void Radio::on_set_listen_mode_(const std::string &raw) {
   }
   // Give the event a moment to leave before the restart.
   this->set_timeout("wmbus_settings_restart", 1000, []() { App.safe_reboot(); });
+}
+
+// ---------------------------------------------------------------------------
+// Spectrum scanner (spectrum.h)
+// ---------------------------------------------------------------------------
+// loop() side: the command topic, the retained state and the data frames. The
+// sweep itself is run_spectrum_scan_() in the receiver task.
+void Radio::on_spectrum_cmd_(const std::string &payload) {
+  spectrum::Command cmd;
+  const std::string err = spectrum::parse_command(payload, cmd);
+  this->spectrum_error_ = err;
+  if (!err.empty()) {
+    ESP_LOGW(TAG, "Spectrum: command refused: %s", err.c_str());
+    this->spectrum_state_dirty_.store(true);
+    return;
+  }
+  if (!cmd.start) {
+    ESP_LOGI(TAG, "Spectrum: stop requested");
+    this->spectrum_stop_req_.store(true);
+    this->spectrum_state_dirty_.store(true);
+    return;
+  }
+  ESP_LOGI(TAG, "Spectrum: start %u-%u kHz step %u kHz, %u points, %u s", (unsigned) cmd.f_start_khz,
+           (unsigned) cmd.f_stop_khz, (unsigned) cmd.step_khz, (unsigned) cmd.points(), (unsigned) cmd.duration_s);
+  portENTER_CRITICAL(&this->spectrum_mux_);
+  this->spectrum_cmd_ = cmd;
+  portEXIT_CRITICAL(&this->spectrum_mux_);
+  // A scan already running ends at its next sweep and the new one starts.
+  this->spectrum_start_req_.store(true, std::memory_order_release);
+  if (this->receiver_task_handle_ != nullptr) xTaskNotifyGive(this->receiver_task_handle_);
+}
+
+void Radio::spectrum_mqtt_(uint32_t now_ms) {
+  auto *mqtt = mqtt_client();
+  if (mqtt == nullptr || !mqtt->is_connected() || this->topic_base_().empty()) return;
+  const std::string base = this->topic_base_() + "/spectrum";
+  const char *radio_name = this->radio->get_name();
+  const bool capable = strcmp(radio_name, "LR1121") == 0 || strcmp(radio_name, "SX1262") == 0;
+  if (!this->spectrum_enabled_) {
+    // A board that had the scanner and was built without it would otherwise
+    // keep its old retained "available": true.
+    if (capable && !this->spectrum_state_published_) {
+      this->spectrum_state_published_ = true;
+      mqtt->publish(base + "/state", spectrum::state_json(false, false, {}, 0, 0, ""), 1, true);
+    }
+    return;
+  }
+  if (!this->spectrum_subscribed_) {
+    this->spectrum_subscribed_ = true;
+    mqtt->subscribe(
+        base + "/cmd", [this](const std::string &, const std::string &payload) { this->on_spectrum_cmd_(payload); }, 1);
+  }
+  const bool running = this->spectrum_running_.load();
+  if (this->spectrum_state_dirty_.exchange(false) || !this->spectrum_state_published_ ||
+      (running && now_ms - this->spectrum_state_last_ms_ >= 10000)) {
+    this->spectrum_state_published_ = true;
+    this->spectrum_state_last_ms_ = now_ms;
+    spectrum::Command c;
+    portENTER_CRITICAL(&this->spectrum_mux_);
+    c = this->spectrum_running_cmd_;
+    portEXIT_CRITICAL(&this->spectrum_mux_);
+    const int32_t left_ms = (int32_t) (this->spectrum_end_ms_.load() - now_ms);
+    const uint32_t left_s = running && left_ms > 0 ? (uint32_t) (left_ms + 999) / 1000 : 0;
+    mqtt->publish(base + "/state",
+                  spectrum::state_json(true, running, c, this->spectrum_bw_hz_.load(), left_s, this->spectrum_error_),
+                  1, true);
+  }
+  std::string frame;
+  portENTER_CRITICAL(&this->spectrum_mux_);
+  if (this->spectrum_frame_ready_) {
+    frame.swap(this->spectrum_frame_);
+    this->spectrum_frame_ready_ = false;
+  }
+  portEXIT_CRITICAL(&this->spectrum_mux_);
+  if (!frame.empty()) mqtt->publish(base, frame, 0, false);
+}
+
+// Receiver task: sweep until the time is up, a stop arrives or a new start
+// replaces this one, then give the radio back to frame reception. Every point
+// yields (vTaskDelay) while the receiver settles, so Wi-Fi, MQTT and loop()
+// keep running; at 1 ms per tick 101 points take about 0.1-0.2 s.
+void Radio::run_spectrum_scan_() {
+  spectrum::Command c;
+  portENTER_CRITICAL(&this->spectrum_mux_);
+  c = this->spectrum_cmd_;
+  this->spectrum_running_cmd_ = c;
+  portEXIT_CRITICAL(&this->spectrum_mux_);
+  this->spectrum_start_req_.store(false);
+  this->spectrum_stop_req_.store(false);
+
+  const uint32_t bw = this->radio->spectrum_begin();
+  if (bw == 0) {
+    ESP_LOGW(TAG, "Spectrum: %s has no scanner", this->radio->get_name());
+    this->radio->restart_rx();
+    return;
+  }
+  this->spectrum_bw_hz_.store(bw);
+  this->spectrum_end_ms_.store((uint32_t) esphome::millis() + c.duration_s * 1000UL);
+  this->spectrum_running_.store(true);
+  this->spectrum_state_dirty_.store(true);
+
+  const uint32_t n = c.points();
+  spectrum::Accumulator acc;
+  acc.reset(n);
+  uint32_t frame_start = (uint32_t) esphome::millis();
+  uint32_t total_sweeps = 0;
+  const uint32_t scan_start = frame_start;
+  uint32_t frame_seq = 0;
+  auto keep_going = [this]() {
+    return !this->spectrum_stop_req_.load() && !this->spectrum_start_req_.load() &&
+           (int32_t) (this->spectrum_end_ms_.load() - (uint32_t) esphome::millis()) > 0;
+  };
+  while (keep_going()) {
+    bool whole = true;
+    for (uint32_t i = 0; i < n; i++) {
+      this->radio->spectrum_tune((c.f_start_khz + i * c.step_khz) * 1000UL);
+      vTaskDelay(1);
+      float dbm = 0;
+      if (this->radio->spectrum_read(&dbm)) acc.add(i, dbm);
+      if (!keep_going()) {
+        whole = false;
+        break;
+      }
+    }
+    if (whole) {
+      acc.sweeps++;
+      total_sweeps++;
+    }
+    const uint32_t now = (uint32_t) esphome::millis();
+    if (now - frame_start >= spectrum::FRAME_MS && acc.sweeps > 0) {
+      struct timeval tv {};
+      gettimeofday(&tv, nullptr);
+      const bool clock_set = tv.tv_sec > 1600000000;
+      std::string frame = spectrum::frame_json(clock_set ? (uint32_t) tv.tv_sec : 0,
+                                               clock_set ? (uint32_t) (tv.tv_usec / 1000) : 0, frame_seq++,
+                                               c.f_start_khz, c.step_khz, acc);
+      portENTER_CRITICAL(&this->spectrum_mux_);
+      this->spectrum_frame_.swap(frame);
+      this->spectrum_frame_ready_ = true;
+      portEXIT_CRITICAL(&this->spectrum_mux_);
+      acc.reset(n);
+      frame_start = now;
+    }
+  }
+
+  this->radio->spectrum_end();
+  // Notifications left from the scan (the start request itself) must not look
+  // like a frame to the next receive_frame().
+  (void) ulTaskNotifyTake(pdTRUE, 0);
+  this->spectrum_running_.store(false);
+  this->spectrum_state_dirty_.store(true);
+  const uint32_t scan_ms = (uint32_t) esphome::millis() - scan_start;
+  ESP_LOGI(TAG, "Spectrum: scan ended after %u sweeps (%u ms each), back to frame reception", (unsigned) total_sweeps,
+           (unsigned) (total_sweeps ? scan_ms / total_sweeps : 0));
 }
 
 } // namespace wmbus_radio

@@ -65,6 +65,7 @@ CONF_PUBLISH_RADIO_RAW = "publish_radio_raw"
 CONF_PUBLISH_RSSI = "publish_rssi"
 CONF_FORWARD_METERS = "forward_meters"
 CONF_REPEATER = "repeater"
+CONF_SPECTRUM_SCANNER = "spectrum_scanner"
 
 # Per-topic MQTT QoS (0/1/2). Every default below matches the value that was
 # previously hardcoded, so an existing YAML with none of these set keeps
@@ -618,6 +619,12 @@ BASE_CONFIG_SCHEMA = (
             # on_frame - e.g. a receiver at the meter that hands them over
             # ESP-NOW to a bridge board with network. Lets the YAML drop mqtt:.
             cv.Optional(CONF_REPEATER, default=False): cv.boolean,
+            # Spectrum scanner for the add-on's Spectrum analyzer tab: on a
+            # command from wmbus/<topic_name>/spectrum/cmd the board stops
+            # receiving frames for the requested time (10-900 s), sweeps the
+            # band and publishes the levels; then it receives again by itself.
+            # LR1121 and SX1262.
+            cv.Optional(CONF_SPECTRUM_SCANNER, default=False): cv.boolean,
             # Whitelist of meter IDs allowed on the RAW telegram topic. Accepts
             # either an explicit list, or `true` to reuse highlight_meters so the
             # same IDs are not written twice. Empty (default) forwards every
@@ -826,7 +833,7 @@ _REPORT_RADIO = {
                CONF_LR1121_SYNC_PROBE, CONF_LR1121_DRAIN, CONF_LR1121_AUTO_LENGTH),
 }
 
-_REPORT_OUTPUT = (CONF_REPEATER, CONF_TOPIC_NAME, CONF_TELEGRAM_TOPIC, CONF_PUBLISH_RSSI,
+_REPORT_OUTPUT = (CONF_REPEATER, CONF_TOPIC_NAME, CONF_TELEGRAM_TOPIC, CONF_PUBLISH_RSSI, CONF_SPECTRUM_SCANNER,
                   CONF_FORWARD_METERS, CONF_TARGET_METER_ID, CONF_PUBLISH_RADIO_RAW,
                   CONF_TELEGRAM_QOS, CONF_RSSI_QOS, CONF_HEALTH_QOS, CONF_DIAGNOSTIC_QOS,
                   CONF_RX_QOS, CONF_MQTT_BUFFER_SIZE, CONF_BUFFER_PRIORITY)
@@ -915,6 +922,21 @@ def _config_report_lines(config, diag_effective=None, diag_mode=None):
 
 def _validate_radio_pins(config):
     radio_type = config[CONF_RADIO_TYPE].upper()
+    if config.get(CONF_SPECTRUM_SCANNER, False):
+        if radio_type not in ("LR1121", "SX1262"):
+            raise cv.Invalid(
+                f"{CONF_SPECTRUM_SCANNER} works only with radio_type: LR1121 or SX1262. / "
+                f"{CONF_SPECTRUM_SCANNER} dziala tylko z radio_type: LR1121 albo SX1262."
+            )
+        # Optional on SX1262 otherwise; a scan sends several commands per point
+        # and cannot tell without it when the receiver has started.
+        if CONF_BUSY_PIN not in config:
+            raise cv.Invalid(f"{CONF_SPECTRUM_SCANNER} requires busy_pin. / {CONF_SPECTRUM_SCANNER} wymaga busy_pin.")
+        if config.get(CONF_REPEATER, False):
+            raise cv.Invalid(
+                f"{CONF_SPECTRUM_SCANNER} needs MQTT; it cannot be used with repeater: true. / "
+                f"{CONF_SPECTRUM_SCANNER} potrzebuje MQTT, nie dziala z repeater: true."
+            )
 
     if CONF_TCXO_PIN in config and radio_type != "SX1276":
         raise cv.Invalid("tcxo_pin is only valid for radio_type: SX1276. For SX1262 use has_tcxo instead.")
@@ -1445,6 +1467,7 @@ async def to_code(config):
     cg.add(var.set_publish_radio_raw(config.get(CONF_PUBLISH_RADIO_RAW, False)))
     cg.add(var.set_publish_rssi(config.get(CONF_PUBLISH_RSSI, False)))
     cg.add(var.set_repeater(config[CONF_REPEATER]))
+    cg.add(var.set_spectrum_scanner(config[CONF_SPECTRUM_SCANNER]))
 
     cg.add(var.set_telegram_qos(config[CONF_TELEGRAM_QOS]))
     cg.add(var.set_rssi_qos(config[CONF_RSSI_QOS]))

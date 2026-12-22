@@ -16,6 +16,7 @@
 | `forward_meters` | puste | publiczna | whitelista ID publikowanych na `wmbus/<topic_name>/telegram`; lista ID albo `true` = użyj `highlight_meters`; puste = wysyłaj wszystko. Dla zaawansowanych: własna lambda może ją podmienić w trakcie pracy przez `id(<id wmbus_radio>).set_forward_meters("id1,id2")` (pusty tekst = wszystko), np. z `mqtt: on_message:`; zmiana trafia do logu, a `<diag>/config` pokazuje ją jako CHANGED at runtime |
 | `publish_rssi` | `false` | publiczna | publikuj RSSI ostatniej ramki każdego licznika na `wmbus/<topic_name>/rssi/<meter_id>`; patrz sekcja niżej |
 | `repeater` | `false` | publiczna | tylko odbiornik radiowy: bez MQTT w ogóle (bez tematów, bufora i statystyk awarii), ramki wychodzą tylko przez `on_frame` (np. ESP-NOW do płytki-mostu, gotowy układ w [`examples/repeater-espnow`](../examples/repeater-espnow/README_PL.md)); YAML może wtedy nie mieć `mqtt:` |
+| `spectrum_scanner` | `false` | publiczna | LR1121 i SX1262: na polecenie z zakładki Analizator widma w dodatku płytka przemiata pasmo 868 MHz; patrz [Skaner widma](#skaner-widma) |
 | `receiver_task_stack_size` | `3072` | zaawansowana | stos osobnego taska RX, zakres `2048..16384` |
 | `listen_mode_filter_after_parse` | `false` | eksperymentalna | agresywniejsze filtrowanie po parserze; testować po licznikach, nie po samym globalnym drop% |
 | `use_noise_floor_threshold` | `false` | eksperymentalna | próg przerywania słabych startów liczony od ZMIERZONEJ podłogi szumu zamiast od średniej udanych odbiorów; pomiar (`noise_floor_dbm`) działa zawsze, ta opcja tylko go używa |
@@ -112,6 +113,9 @@ Preferuj `topic_name`.
 | `wmbus/<topic_name>/diag/suggestion` | wykryta anomalia RF | sugestie diagnostyczne |
 | `wmbus/<topic_name>/diag/busy_ether_changed` | zmiana stanu busy-ether | SX1276 + `adaptive` |
 | `wmbus/<topic_name>/rssi/<meter_id>` | ramka z realnym pomiarem RSSI | tylko przy `publish_rssi: true`; `retain=true` |
+| `wmbus/<topic_name>/spectrum/cmd` | subskrybowany | tylko przy `spectrum_scanner: true`; start albo stop przemiatania, patrz [Skaner widma](#skaner-widma) |
+| `wmbus/<topic_name>/spectrum/state` | po starcie, przy każdej zmianie, co 10 s w trakcie skanu | `retain=true`; przy `spectrum_scanner: true`, a na LR1121 i SX1262 bez tej opcji raz z `available: false` |
+| `wmbus/<topic_name>/spectrum` | w trakcie skanu, po pierwszym całym przebiegu zakończonym co najmniej 250 ms po poprzedniej wiadomości | poziomy z przebiegów od poprzedniej wiadomości |
 
 ### Strukturalne metadane RX
 
@@ -228,6 +232,47 @@ zdekodowały**. Licznik na granicy zasięgu, z którego przechodzi co dziesiąta
 ramka, pokaże „lepsze" RSSI niż stabilny sąsiad, bo do statystyki trafiają tylko
 jego najlepsze próby. Do pytania „czy ten licznik dochodzi" właściwym wskaźnikiem
 jest statystyka odbioru 15/60 min, nie RSSI.
+
+## Skaner widma
+
+`spectrum_scanner` (domyślnie `false`, **LR1121 i SX1262**) pozwala
+zakładce **Analizator widma** w dodatku Home Assistant przemiatać tą płytką
+pasmo 868 MHz. Widać wtedy, które częstotliwości są zajęte, więc da się znaleźć
+licznik nadający poza swoim kanałem (poza tym, co słyszy zwykły odbiornik)
+i dać mu własne `frequency:`.
+
+```yaml
+wmbus_radio:
+  radio_type: SX1262  # albo LR1121
+  spectrum_scanner: true
+```
+
+- Dopóki dodatek nie wyśle startu, nic się nie zmienia: płytka odbiera ramki jak zwykle.
+- **W trakcie skanu ta płytka nie odbiera ramek.** Kończy po zadanym czasie
+  (10–900 s) albo na stop i sama wraca do odbioru, z tymi samymi ustawieniami
+  co przy starcie. Restart w trakcie skanu też go kończy.
+- Przemiatanie: filtr 29,3 kHz, dowolny zakres w 863–870 MHz, najwyżej 201
+  punktów. Płytka publikuje tylko całe przebiegi: po pierwszym, który skończy się
+  co najmniej 250 ms po poprzedniej wiadomości. Podaje dla każdego punktu
+  najwyższy poziom i średnią (w mW) od tamtej pory. Zmierzone na LR1121 przy
+  101 punktach: 205 ms na przebieg, czyli wiadomość z dwoma przebiegami co ok.
+  410 ms. SX1262 potrzebuje prawie tyle samo, 203 ms. Czas podaje linia logu na
+  końcu skanu.
+- Wymaga `busy_pin`. Nie razem z `repeater: true` (skaner potrzebuje MQTT), nie na
+  CC1101 i SX1276.
+
+Tematy (`<t>` = `topic_name`):
+
+```text
+wmbus/<t>/spectrum/cmd     {"action":"start","f_start_khz":868000,"f_stop_khz":869000,"step_khz":10,"duration_s":300}
+                           {"action":"stop"}
+wmbus/<t>/spectrum/state   retained: {"available":true,"state":"idle|scanning","f_start_khz":...,
+                           "f_stop_khz":...,"step_khz":...,"bw_hz":29300,"left_s":...,"error":null}
+wmbus/<t>/spectrum         {"t":<epoch s>,"ms":<0-999>,"seq":<frame no.>,"f0_khz":868000,"step_khz":10,"n":101,"sweeps":8,
+                           "max":"<base64>","avg":"<base64>"}  jeden bajt na punkt = dBm + 160
+```
+
+Polecenie poza limitami jest odrzucane, a powód trafia do `error` w stanie.
 
 ## Opcje zaawansowane i deweloperskie
 

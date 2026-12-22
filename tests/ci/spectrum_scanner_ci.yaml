@@ -1,0 +1,109 @@
+# CI-only configuration - NOT an example, do not flash it to a device.
+#
+# The LR1121 example leaves spectrum_scanner at its default (false), so this
+# entry puts the option through real ESPHome validation (LR1121 and SX1262,
+# not with repeater) and builds a board that has it on. Otherwise the same as
+# examples/LR1121/Waveshare ESP32-S3-LR1121-HF/LR1121_Waveshare_HF_clean.yaml.
+
+substitutions:
+  devicename: esphome-wmbus-ci-spectrum
+  friendly_name: "wMBus CI spectrum_scanner"
+
+esphome:
+  name: ${devicename}
+  friendly_name: ${friendly_name}
+  min_version: 2026.1.3
+
+esp32:
+  variant: esp32s3
+  flash_size: 4MB
+  cpu_frequency: 160MHz
+  framework:
+    type: esp-idf
+
+external_components:
+  - source: github://Kustonium/esphome-wmbus-bridge-rawonly@main
+    components: [wmbus_radio]
+    refresh: 0s
+
+logger:
+  # REQUIRED on this board. The USB-C goes straight to the ESP32-S3's native USB
+  # pins - there is no serial bridge chip. ESPHome's default logger UART is not
+  # wired to anything reachable here, so without this line the board is silent.
+  hardware_uart: USB_SERIAL_JTAG
+  level: info
+  logs:
+    mqtt: warn
+    component: warn
+
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+  power_save_mode: none
+
+mqtt:
+  broker: !secret mqtt_broker
+  username: !secret mqtt_user
+  password: !secret mqtt_password
+  port: 1883
+  # EN: no skip_cert_cn_check here: since ESPHome 2026.11 it switches TLS on.
+  # PL: bez skip_cert_cn_check: od ESPHome 2026.11 ta opcja włącza TLS.
+
+api:
+  # A standalone MQTT receiver must not reboot because no Native API client is
+  # connected. ESPHome's default is reboot_timeout: 15min, which restarted these
+  # boards every 15 minutes (measured 2026-08-20/21: 51 distinct boot_id per
+  # board in one night, median 900 s apart). 0s disables that watchdog only -
+  # Native API and time: platform: homeassistant keep working.
+  reboot_timeout: 0s
+ota:
+  - platform: esphome
+# Reception timestamp: SNTP first, HA time as a fallback. If only
+# `homeassistant` is listed and HA API is not connected, the clock
+# never gets set and /rx frames go out without `received_at` - the
+# add-on then reports "no timestamp" indefinitely. SNTP works from
+# WiFi alone, so it recovers frames even before HA sees the board.
+time:
+  - platform: sntp
+    id: sntp_time
+    servers:
+      - pl.pool.ntp.org
+      - 0.pool.ntp.org
+  - platform: homeassistant
+    id: ha_time
+
+sensor:
+  - platform: uptime
+    name: "Uptime"
+  - platform: wifi_signal
+    name: "WiFi RSSI"
+    update_interval: 60s
+
+text_sensor:
+  - platform: wifi_info
+    ip_address:
+      name: "IP Address"
+    ssid:
+      name: "WiFi SSID"
+
+spi:
+  clk_pin: GPIO40
+  miso_pin: GPIO46
+  mosi_pin: GPIO45
+
+wmbus_radio:
+  radio_type: LR1121
+  lr1121_allow_experimental: true
+  cs_pin: GPIO42
+  reset_pin: GPIO39
+  busy_pin: GPIO41
+  irq_pin:
+    number: GPIO38
+    mode: input
+  listen_mode: both
+  tcxo_voltage: "3.0v"
+  tcxo_startup_ticks: 3000
+  payload_length: 255
+  diagnostic_mode: normal
+  topic_name: ci_spectrum
+  spectrum_scanner: true
