@@ -32,6 +32,14 @@ każde ustawienie układu jest takie jak przed nim, we wszystkich trybach nasłu
 długo odbiornik jest głuchy po ramce, od RX_DONE do następnego SetRx, i sprawdza,
 czy ramka jest odczytana bez zmian.
 
+## Skaner widma CC1101
+
+`tests/host/test_cc1101_spectrum.cpp` robi to samo dla prawdziwego sterownika
+CC1101: krótka kalibracja i czas oczekiwania w każdym punkcie skanu oraz to, że po
+skanie każdy rejestr wraca do swojej wartości, we wszystkich trybach nasłuchu.
+Gubi też zapisy rejestrów przy powrocie, raz i trzy razy z rzędu, i sprawdza, czy
+radio i tak kończy na swoich ustawieniach.
+
 ## Symulator naprawy 3 z 6 dla T1
 
 `tests/host/sim_t1_repair.cpp` sprawdza `repair3of6_format_a()` (w

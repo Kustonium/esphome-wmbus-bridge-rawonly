@@ -48,7 +48,10 @@ class CC1101 : public RadioTransceiver {
   // in parallel with radio_recv.
   void log_reg_status() override;
   bool take_frame_freq_error(int32_t *afc_hz, int32_t *fei_hz) override;
-
+  uint32_t spectrum_begin() override;
+  void spectrum_tune(uint32_t freq_hz) override;
+  bool spectrum_read(float *dbm) override;
+  void spectrum_end() override;
 
  protected:
   // Registers and pin levels behind dump_debug_status(), split from the printing
@@ -134,10 +137,16 @@ class CC1101 : public RadioTransceiver {
   uint32_t reg_failed_count_{0};
   uint32_t reg_retry_count_{0};
 
+  // Spectrum scanner: when the receiver started on the current point, and
+  // whether that point can be read at all.
+  int64_t spectrum_rx_us_{0};
+  bool spectrum_point_ok_{false};
+  bool spectrum_restore_();
+
   void reset_cc1101_();
   void apply_radio_profile_();
   bool validate_startup_config_();
-  void set_frequency_(uint32_t frequency_hz);
+  bool set_frequency_(uint32_t frequency_hz);
   void set_sync_word_(uint8_t sync2);
 
   uint8_t strobe_(uint8_t cmd);

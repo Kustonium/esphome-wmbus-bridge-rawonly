@@ -81,7 +81,7 @@ public:
     this->publish_rssi_opt_.set_yaml(enabled ? 1 : 0);
   }
   // spectrum_scanner: true -> the board sweeps the band on request from
-  // wmbus/<topic>/spectrum/cmd (spectrum.h). LR1121 and SX1262.
+  // wmbus/<topic>/spectrum/cmd (spectrum.h). LR1121, SX1262 and CC1101.
   void set_spectrum_scanner(bool enabled) { this->spectrum_enabled_ = enabled; }
 
   // Per-topic MQTT QoS (0/1/2). Defaults all preserve the pre-existing
