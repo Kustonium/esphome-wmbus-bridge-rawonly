@@ -116,6 +116,17 @@ jobs:
             -o build/test_sx1262_spectrum
           ./build/test_sx1262_spectrum
 
+      - name: Test CC1101 spectrum scanner against a simulated chip
+        run: |
+          g++ -std=c++17 -Wall -Wextra -Wno-unused-parameter \
+            -Itests/host/radio_stubs -Itests/host -Icomponents/wmbus_radio \
+            tests/host/test_cc1101_spectrum.cpp \
+            components/wmbus_radio/transceiver_cc1101.cpp \
+            components/wmbus_radio/transceiver.cpp \
+            components/wmbus_radio/decode3of6.cpp \
+            -o build/test_cc1101_spectrum
+          ./build/test_cc1101_spectrum
+
       - name: Test how fast the SX1262 listens again after a frame
         run: |
           g++ -std=c++17 -Wall -Wextra -Wno-unused-parameter \
@@ -171,6 +182,8 @@ jobs:
             config: tests/ci/spectrum_scanner_ci.yaml
           - name: spectrum_scanner (SX1262 / esp32-s3)
             config: tests/ci/spectrum_scanner_sx1262_ci.yaml
+          - name: spectrum_scanner (CC1101 / esp32-c3)
+            config: tests/ci/spectrum_scanner_cc1101_ci.yaml
           - name: forward_meters schema (SX1276 / esp32)
             config: tests/ci/forward_meters_ci.yaml
           # repeater: true without mqtt:/wifi: - the only build without USE_MQTT,

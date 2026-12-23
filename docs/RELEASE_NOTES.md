@@ -2,6 +2,16 @@
 
 [Polska wersja](RELEASE_NOTES_PL.md)
 
+## CC1101: spectrum scanner
+
+- **`spectrum_scanner: true`** (default `false`) now also works with `radio_type: CC1101`: the same sweep, topics and limits as on the LR1121 and SX1262, for the Home Assistant add-on's **Spectrum analyzer** tab. SX1276 still refuses the option. See **[Spectrum scanner](https://github.com/Kustonium/esphome-wmbus-bridge-rawonly/blob/main/docs/CONFIG_REFERENCE_MINIMAL.md#spectrum-scanner)**.
+- Its narrowest filter is **58 kHz** (29.3 kHz on the other two), so transmitters look wider and the noise is about 3 dB higher. Good enough to see that a meter sends off its channel.
+- **During a scan that board receives no frames**; it ends after the requested time (10–900 s) or a stop and goes back to reception by itself. Every register the scan changes is read back afterwards; if one does not return to its value, the radio is reset and set up again, so a lost register write does not leave the board deaf.
+- Frame reception is unchanged. With the option off, a CC1101 board publishes once `{"available":false}` on `wmbus/<topic_name>/spectrum/state`.
+- Checked so far by [host tests](https://github.com/Kustonium/esphome-wmbus-bridge-rawonly/blob/main/tests/README.md) with a simulated chip, in all listen modes and with lost register writes. **Run on a board on 2026-12-22** (ESP32-C3 + CC1101, 868.0–869.0 MHz, a 5-minute scan): an even noise floor of about −107 dBm, the T1/C1 meters clearly above it, no mirror copies seen; after the scan the board went back to reception without a restart. The time per point was not measured.
+
+---
+
 ## SX1262: listens again sooner after a frame
 
 - With `long_gfsk_packets: false` (the default) an SX1262 board was deaf for about 32 ms from the start of every frame: 20.4 ms of the fixed 255-byte capture, then about 11 ms until the receiver was armed again, mostly 1 ms sleeps while waiting for the chip. A meter that sent in that time was lost, however strong. Measured on 2026-12-19 in a block of flats: of 86 strong frames sent 12–32 ms after another one, a T-Beam received 5; of those sent later, 98%. Two meters with almost the same interval can stay that close for hours, so one of them disappears for hours.

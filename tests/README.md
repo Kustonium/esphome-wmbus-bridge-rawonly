@@ -34,6 +34,14 @@ setting of the chip is the one it had before, in all listen modes.
 long the receiver stays deaf after a frame, from RX_DONE to the next SetRx, and
 checks that the frame is read unchanged.
 
+## CC1101 Spectrum Scanner
+
+`tests/host/test_cc1101_spectrum.cpp` does the same for the real CC1101 driver:
+the short calibration and the wait of every scan point, and that after a scan
+every register is back, in all listen modes. It also loses register writes during
+the return, once and three times in a row, and checks that the radio still ends up
+on its own settings.
+
 ## T1 3-of-6 Repair Simulator
 
 `tests/host/sim_t1_repair.cpp` checks `repair3of6_format_a()` (in

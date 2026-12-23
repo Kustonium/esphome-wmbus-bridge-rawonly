@@ -9,6 +9,8 @@ class Component {
   virtual ~Component() = default;
   virtual void setup() {}
   virtual void dump_config() {}
+  void mark_failed() { failed = true; }
+  bool failed{false};
 };
 namespace spi {
 enum SPIBitOrder { BIT_ORDER_MSB_FIRST };

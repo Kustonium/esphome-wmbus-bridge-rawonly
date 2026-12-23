@@ -16,7 +16,7 @@
 | `forward_meters` | empty | public | whitelist of IDs published on `wmbus/<topic_name>/telegram`; a list or `true` to use `highlight_meters`; empty forwards everything. Advanced: your own lambda can replace it while running with `id(<wmbus_radio id>).set_forward_meters("id1,id2")` (empty string = all), e.g. from `mqtt: on_message:`; the change is logged and `<diag>/config` shows it as CHANGED at runtime |
 | `publish_rssi` | `false` | public | publish each meter's latest frame RSSI on `wmbus/<topic_name>/rssi/<meter_id>`; see below |
 | `repeater` | `false` | public | radio front end only: no MQTT at all (no topics, no buffer, no outage statistics), frames leave only through `on_frame` (e.g. ESP-NOW to a bridge board, ready setup in [`examples/repeater-espnow`](../examples/repeater-espnow/README.md)); the YAML may then omit `mqtt:` |
-| `spectrum_scanner` | `false` | public | LR1121 and SX1262: the board sweeps the 868 MHz band on request from the add-on's Spectrum analyzer tab; see [Spectrum scanner](#spectrum-scanner) |
+| `spectrum_scanner` | `false` | public | LR1121, SX1262 and CC1101: the board sweeps the 868 MHz band on request from the add-on's Spectrum analyzer tab; see [Spectrum scanner](#spectrum-scanner) |
 | `receiver_task_stack_size` | `3072` | advanced | separate RX task stack size; range `2048..16384` |
 | `listen_mode_filter_after_parse` | `false` | experimental | more aggressive filtering after parsing; evaluate per meter, not just by the global drop percentage |
 | `use_noise_floor_threshold` | `false` | experimental | derive the weak-start abort threshold from the MEASURED noise floor instead of the average of successful receptions; `noise_floor_dbm` is always measured, this option only uses it |
@@ -114,7 +114,7 @@ Prefer `topic_name`.
 | `wmbus/<topic_name>/diag/busy_ether_changed` | busy-ether state transition | SX1276 with `adaptive` |
 | `wmbus/<topic_name>/rssi/<meter_id>` | frame with a real RSSI measurement | only with `publish_rssi: true`; `retain=true` |
 | `wmbus/<topic_name>/spectrum/cmd` | subscribed | only with `spectrum_scanner: true`; start or stop a sweep, see [Spectrum scanner](#spectrum-scanner) |
-| `wmbus/<topic_name>/spectrum/state` | after startup, on every change, every 10 s while scanning | `retain=true`; with `spectrum_scanner: true`, and once with `available: false` on an LR1121 or SX1262 built without it |
+| `wmbus/<topic_name>/spectrum/state` | after startup, on every change, every 10 s while scanning | `retain=true`; with `spectrum_scanner: true`, and once with `available: false` on an LR1121, SX1262 or CC1101 built without it |
 | `wmbus/<topic_name>/spectrum` | while scanning, after the first whole sweep that ends at least 250 ms after the previous message | levels of the sweeps since the previous message |
 
 ### Structured RX metadata
@@ -226,7 +226,7 @@ is getting through, rather than RSSI alone.
 
 ## Spectrum scanner
 
-`spectrum_scanner` (default `false`, **LR1121 and SX1262**) lets the Home
+`spectrum_scanner` (default `false`, **LR1121, SX1262 and CC1101**) lets the Home
 Assistant add-on's **Spectrum analyzer** tab sweep the 868 MHz band through this
 board. It shows which frequencies are busy, so a meter that sends off its
 channel (outside what a normal receiver hears) can be found and given a
@@ -234,7 +234,7 @@ channel (outside what a normal receiver hears) can be found and given a
 
 ```yaml
 wmbus_radio:
-  radio_type: SX1262  # or LR1121
+  radio_type: SX1262  # or LR1121, CC1101
   spectrum_scanner: true
 ```
 
@@ -242,14 +242,21 @@ wmbus_radio:
 - **During a scan this board receives no frames.** It stops after the requested
   time (10–900 s) or a stop, and goes back to reception by itself, with the same
   settings as at startup. A restart during a scan also ends it.
-- The sweep: filter 29.3 kHz, any range within 863–870 MHz, at most 201 points.
+- The sweep: filter 29.3 kHz (CC1101: 58 kHz), any range within 863–870 MHz, at most 201 points.
   The board publishes only whole sweeps: after the first one that ends at least
   250 ms after the previous message. It gives, for every point, the highest level
   and the mean (in mW) since then. Measured on the LR1121 with 101 points: 205 ms
   per sweep, so a message with two sweeps about every 410 ms. The SX1262 takes
   about the same, 203 ms. The log line at the end of a scan gives the time.
-- Needs `busy_pin`. Not with `repeater: true` (the scanner needs MQTT), not on
-  CC1101 and SX1276.
+- Needs `busy_pin`, except on the CC1101, which has no such pin. Not with
+  `repeater: true` (the scanner needs MQTT), not on SX1276.
+- **CC1101**: its narrowest filter is 58 kHz, twice as wide, so transmitters look
+  wider, two that are close together merge, and the noise is about 3 dB higher.
+  By the TI documents one point takes about 2 ms, as on the other two; on a board
+  only the whole scan was checked, not the time per point. A strong transmitter can also show a weaker copy of itself
+  about 0.3 MHz away (the mirror channel of the receiver, about 31 dB down in the
+  datasheet). In the first scan on a board (2026-12-22) the noise floor was about
+  −107 dBm and no such copies showed up.
 
 Topics (`<t>` = `topic_name`):
 

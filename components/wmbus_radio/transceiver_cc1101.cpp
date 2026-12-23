@@ -9,6 +9,9 @@
 #include "esp_timer.h"
 #include "esp_rom_sys.h"
 
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
+
 #include <algorithm>
 #include <cctype>
 #include <cstring>
@@ -401,16 +404,17 @@ void CC1101::set_frequency_mhz(float frequency_mhz) {
   this->configured_frequency_hz_ = (uint32_t) (frequency_mhz * 1000000.0f + 0.5f);
 }
 
-void CC1101::set_frequency_(uint32_t frequency_hz) {
+bool CC1101::set_frequency_(uint32_t frequency_hz) {
   const uint32_t freq = (uint32_t) (((uint64_t) frequency_hz << 16) / CC1101_FOSC_HZ);
   // Verified like the rest of the profile. These three used to be the only
   // startup registers written without a read-back, and issue #22 caught exactly
   // that: FREQ1 landed while FREQ2 and FREQ0 stayed at their reset defaults,
   // leaving the radio listening on 790.961 MHz while every other register was
   // correct.
-  this->write_reg_verified_(REG_FREQ2, (uint8_t) ((freq >> 16) & 0xFF));
-  this->write_reg_verified_(REG_FREQ1, (uint8_t) ((freq >> 8) & 0xFF));
-  this->write_reg_verified_(REG_FREQ0, (uint8_t) (freq & 0xFF));
+  bool ok = this->write_reg_verified_(REG_FREQ2, (uint8_t) ((freq >> 16) & 0xFF));
+  ok &= this->write_reg_verified_(REG_FREQ1, (uint8_t) ((freq >> 8) & 0xFF));
+  ok &= this->write_reg_verified_(REG_FREQ0, (uint8_t) (freq & 0xFF));
+  return ok;
 }
 
 void CC1101::set_sync_word_(uint8_t sync2) {
@@ -1240,6 +1244,130 @@ uint32_t CC1101::take_fifo_overrun_count() {
 }
 
 const char *CC1101::get_name() { return TAG; }
+
+// ---------------------------------------------------------------------------
+// Spectrum scanner (spectrum.h, transceiver.h)
+// ---------------------------------------------------------------------------
+// Datasheet SWRS061I and design note DN505 (SWRA114D). Filter: CHANBW_E=3,
+// CHANBW_M=3 = 26 MHz / 448 = 58.0 kHz, the narrowest the chip has (Table 26);
+// LR1121 and SX1262 use 29.3 kHz.
+//
+// The RSSI register is frozen once a sync word is found (section 17.3). The data
+// rate is therefore 10 kbaud: the 16 sync bits alone last 1.6 ms, longer than a
+// point is measured. MDMCFG2 and the sync word can stay as they are.
+//
+// Time to a valid RSSI (DN505, equations 3, 5, 7 and 8) with this filter and
+// data rate, WAIT_TIME=0 and FILTER_LENGTH=1: first value after 0.41 ms, then
+// 0.22 ms for every gain change; TI saw up to 4 gain updates there.
+static constexpr uint32_t SPECTRUM_BW_HZ = 58000;
+static constexpr int64_t SPECTRUM_SETTLE_US = 1300;
+static constexpr uint32_t SPECTRUM_CAL_HZ = 866500000UL;  // middle of the allowed range
+static constexpr uint8_t SPECTRUM_FSCTRL1 = 0x06;  // IF 152 kHz, TI's value for this filter
+static constexpr uint8_t SPECTRUM_MDMCFG4 = 0xF8;  // 58.0 kHz, DRATE_E=8
+static constexpr uint8_t SPECTRUM_MDMCFG3 = 0x93;  // DRATE_M=147 -> 9993 baud
+static constexpr uint8_t SPECTRUM_FOCCFG = 0x00;   // FOC_LIMIT=0: do not pull towards a carrier next to the point
+static constexpr uint8_t SPECTRUM_AGCCTRL2 = 0x43;  // as T1/C1, in S1 too, so the levels compare
+static constexpr uint8_t SPECTRUM_AGCCTRL0 = 0x81;  // WAIT_TIME=0, AGC_FREEZE=0, FILTER_LENGTH=1 (16 samples)
+static constexpr uint8_t GDO_LOW = 0x2F;            // "HW to 0"
+static constexpr uint8_t RSSI_RAW_NONE = 0x80;      // -138 dBm, what the register holds before the first value
+
+uint32_t CC1101::spectrum_begin() {
+  this->flush_rx_();
+  // No interrupts while scanning: GDO2 is the sync interrupt of the receiver task.
+  this->write_reg_verified_(REG_IOCFG2, GDO_LOW);
+  this->write_reg_verified_(REG_FSCTRL1, SPECTRUM_FSCTRL1);
+  this->write_reg_verified_(REG_MDMCFG4, SPECTRUM_MDMCFG4);
+  this->write_reg_verified_(REG_MDMCFG3, SPECTRUM_MDMCFG3);
+  this->write_reg_verified_(REG_FOCCFG, SPECTRUM_FOCCFG);
+  this->write_reg_verified_(REG_AGCCTRL2, SPECTRUM_AGCCTRL2);
+  this->write_reg_verified_(REG_AGCCTRL0, SPECTRUM_AGCCTRL0);
+  // Section 28.2, method 3: one full calibration here, then no charge pump
+  // calibration (FSCAL3[5:4]=0) at the points, because that current does not
+  // depend on the frequency. SRX then takes 0.22 ms instead of 0.79 ms; the VCO
+  // is still calibrated at every point.
+  this->write_reg_verified_(REG_FSCAL3, EXP_FSCAL3);
+  this->set_frequency_(SPECTRUM_CAL_HZ);
+  this->strobe_(CC1101_SCAL);
+  delay(2);
+  this->write_reg_verified_(REG_FSCAL3, (uint8_t) (this->read_reg_(REG_FSCAL3) & ~0x30));
+  this->chunk_len_ = 0;
+  this->chunk_idx_ = 0;
+  return SPECTRUM_BW_HZ;
+}
+
+void CC1101::spectrum_tune(uint32_t freq_hz) {
+  this->spectrum_point_ok_ = false;
+  // IDLE first: the synthesizer is calibrated on the way from IDLE to RX.
+  this->strobe_(CC1101_SIDLE);
+  if (!this->wait_marcstate_(0x01)) return;
+  // Read back like every other register (issue #22), but in one burst. A point
+  // whose frequency did not land gives no reading instead of a wrong one.
+  const uint32_t freq = (uint32_t) (((uint64_t) freq_hz << 16) / CC1101_FOSC_HZ);
+  const uint8_t want[3] = {(uint8_t) (freq >> 16), (uint8_t) (freq >> 8), (uint8_t) freq};
+  uint8_t got[3] = {0, 0, 0};
+  this->write_burst_(REG_FREQ2, want, sizeof(want));
+  this->read_burst_(REG_FREQ2, got, sizeof(got));
+  if (std::memcmp(want, got, sizeof(want)) != 0) return;
+  this->strobe_(CC1101_SRX);
+  if (!this->wait_marcstate_(0x0D)) return;
+  this->spectrum_rx_us_ = esp_timer_get_time();
+  this->spectrum_point_ok_ = true;
+}
+
+bool CC1101::spectrum_read(float *dbm) {
+  if (!this->spectrum_point_ok_) return false;
+  int64_t left_us = SPECTRUM_SETTLE_US - (esp_timer_get_time() - this->spectrum_rx_us_);
+  // Sleep a tick rather than spin: on a single-core ESP32-C3 this task would
+  // otherwise take most of the time from WiFi. A tick can end at once, so the
+  // rest is still waited out below.
+  if (left_us > 300) {
+    vTaskDelay(1);
+    left_us = SPECTRUM_SETTLE_US - (esp_timer_get_time() - this->spectrum_rx_us_);
+  }
+  if (left_us > 0) esp_rom_delay_us((uint32_t) left_us);
+  const uint8_t raw = cc1101_stable_read([this]() { return this->read_status_(REG_RSSI); });
+  if (raw == RSSI_RAW_NONE) return false;
+  // Offset 74 dB as in capture_rssi_(), but in the chip's 0.5 dB steps.
+  *dbm = (float) (int8_t) raw / 2.0f - 74.0f;
+  return true;
+}
+
+// Every register spectrum_begin() and spectrum_tune() changed, from the same
+// values as apply_radio_profile_(). false = one of them did not take its value.
+bool CC1101::spectrum_restore_() {
+  bool ok = this->set_frequency_(this->configured_frequency_hz_);
+  ok &= this->write_reg_verified_(REG_FSCTRL1, EXP_FSCTRL1);
+  ok &= this->write_reg_verified_(REG_MDMCFG4, this->exp_mdmcfg4_());
+  ok &= this->write_reg_verified_(REG_MDMCFG3, this->exp_mdmcfg3_());
+  ok &= this->write_reg_verified_(REG_FOCCFG, EXP_FOCCFG);
+  ok &= this->write_reg_verified_(REG_AGCCTRL2, this->exp_agcctrl2_());
+  ok &= this->write_reg_verified_(REG_AGCCTRL0, this->exp_agcctrl0_());
+  ok &= this->write_reg_verified_(REG_FSCAL3, EXP_FSCAL3);
+  ok &= this->write_reg_verified_(REG_IOCFG2, EXP_IOCFG2);
+  this->strobe_(CC1101_SCAL);
+  delay(2);
+  return ok;
+}
+
+void CC1101::spectrum_end() {
+  this->flush_rx_();
+  if (!this->spectrum_restore_()) {
+    // A register left at its scan value would mean a board that hears nothing
+    // until someone restarts it. Start the chip from its reset state instead,
+    // with the whole profile, as setup() does.
+    ESP_LOGW(TAG, LOG_TR("CC1101: registers did not return after the scan, resetting the radio",
+                         "CC1101: rejestry nie wrocily po skanie, resetuje radio"));
+    this->reset_cc1101_();
+    this->apply_radio_profile_();
+    if (!this->validate_startup_config_()) {
+      ESP_LOGE(TAG, LOG_TR("CC1101: the radio is still misconfigured after the scan; restart the board and check "
+                           "the SPI wiring",
+                           "CC1101: radio nadal ma zla konfiguracje po skanie; zrestartuj plytke i sprawdz "
+                           "polaczenia SPI"));
+    }
+  }
+  this->restart_rx();
+}
 
 }  // namespace wmbus_radio
 }  // namespace esphome
