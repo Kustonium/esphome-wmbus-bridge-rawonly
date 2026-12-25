@@ -196,6 +196,13 @@ class LR1121 : public RadioTransceiver {
   void set_sync_word_(uint8_t sync2);
   void set_s1_sync_word_();
   void configure_gfsk_();
+  // Clock, calibration, RF switch and configure_gfsk_().
+  void configure_chip_(bool boot);
+  uint8_t read_reset_source_();
+  // Sets the chip up again when it was reset while running.
+  void restore_config_if_reset_();
+  bool reset_watch_{false};
+  uint32_t chip_reset_count_{0};
   bool load_rx_buffer_();
 
   // Packet RSSI, from GetPacketStatus. Both fields are reported as

@@ -18,6 +18,7 @@ class InternalGPIOPin {
   template<typename T> void attach_interrupt(void (*)(T *), T *, gpio::InterruptType) {}
 };
 inline uint32_t millis() { return (uint32_t) (fake_now_us / 1000); }
+inline uint32_t micros() { return (uint32_t) fake_now_us; }
 inline void delay(uint32_t ms) {
   fake_sleeps++;
   fake_now_us += (int64_t) ms * 1000;

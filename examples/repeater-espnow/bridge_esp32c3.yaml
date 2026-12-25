@@ -89,6 +89,13 @@ mqtt:
   # EN: no skip_cert_cn_check here: since ESPHome 2026.11 it switches TLS on.
   # PL: bez skip_cert_cn_check: od ESPHome 2026.11 ta opcja włącza TLS.
   port: 1883
+  # EN: entity IDs with the board's MAC in them. By default Home Assistant gets IDs
+  #     made of the entity name only, so with two boards on one broker the second
+  #     "Restart" or "Uptime" is ignored.
+  # PL: identyfikatory encji z adresem MAC płytki. Domyślnie Home Assistant dostaje
+  #     identyfikator z samej nazwy encji, więc przy dwóch płytkach na jednym
+  #     brokerze drugi "Restart" albo "Uptime" jest pomijany.
+  discovery_unique_id_generator: mac
   # EN: publish through the MQTT client's queue. By default publish() blocks the
   #     loop (QoS 1, two messages per frame); a slow network then trips the task
   #     watchdog. Measured 26-27.11: 6 reboots a day before, 0 after.

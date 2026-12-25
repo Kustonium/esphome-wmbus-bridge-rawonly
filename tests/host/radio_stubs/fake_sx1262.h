@@ -45,6 +45,18 @@ struct FakeChip : public spi::SPIDelegate {
   Bytes frame;
   bool rx_done{false};
   int transfers{0};  // calls, a block counts once
+  bool dead{false};  // no answer: MISO stays high
+
+  // Reset while running. RX gain as in the datasheet (Table 12-1), the sync word
+  // as read on a board.
+  void reset(uint8_t sync0 = 0x97) {
+    set.clear();
+    for (auto &r : regs) r.second = 0;
+    regs[0x08AC] = 0x94;
+    regs[0x06C0] = sync0;
+    regs[0x06C1] = 0x23;
+    mode = STANDBY;
+  }
 
   void transfer(uint8_t *ptr, size_t length) override {
     transfers++;
@@ -63,6 +75,7 @@ struct FakeChip : public spi::SPIDelegate {
     cur.push_back(data);
     fake_now_us += 4;  // one byte at 2 MHz
     const size_t i = cur.size() - 1;
+    if (dead) return 0xFF;
     if (cur[0] == 0x15 && i == 2) {  // GetRssiInst
       if (first_rssi_after_rx < 0) first_rssi_after_rx = fake_now_us - rx_since;
       return rssi[rssi_idx++ % rssi.size()];
@@ -76,6 +89,7 @@ struct FakeChip : public spi::SPIDelegate {
   }
   void end_transaction() override {
     log.push_back(cur);
+    if (dead) return;
     const Bytes args(cur.begin() + 1, cur.end());
     busy_until = fake_now_us + 1;
     switch (cur[0]) {

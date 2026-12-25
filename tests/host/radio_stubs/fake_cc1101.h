@@ -45,9 +45,11 @@ struct FakeChip : public spi::SPIDelegate {
   static Regs power_on() {
     Regs r{};
     r[0x00] = 0x29;  // IOCFG2
+    r[0x08] = 0x45;  // PKTCTRL0
     r[0x0D] = 0x1E;  // FREQ2: 800 MHz
     r[0x0E] = 0xC4;
     r[0x0F] = 0xEC;
+    r[0x21] = 0x56;  // FREND1
     r[0x23] = 0xA9;  // FSCAL3
     return r;
   }

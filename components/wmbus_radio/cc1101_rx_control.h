@@ -48,5 +48,13 @@ uint8_t cc1101_stable_read(Read read, unsigned max_reads = 6) {
   return value;
 }
 
+// The chip has been reset behind the driver's back (a dip of its supply): the
+// registers hold the reset values of TI SWRS061I, section 29. These two are
+// asked because the driver always sets them to something else, in every listen
+// mode and with every YAML option, and the spectrum scanner never touches them.
+// Both must match, so one corrupted read is not taken for a reset, and a silent
+// module (0x00 or 0xFF) is not either.
+constexpr bool cc1101_looks_reset(uint8_t pktctrl0, uint8_t frend1) { return pktctrl0 == 0x45 && frend1 == 0x56; }
+
 }  // namespace wmbus_radio
 }  // namespace esphome

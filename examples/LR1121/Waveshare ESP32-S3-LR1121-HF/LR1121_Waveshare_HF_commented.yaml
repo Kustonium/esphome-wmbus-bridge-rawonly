@@ -109,6 +109,13 @@ mqtt:
   username: !secret mqtt_user
   password: !secret mqtt_password
   port: 1883
+  # EN: entity IDs with the board's MAC in them. By default Home Assistant gets IDs
+  #     made of the entity name only, so with two boards on one broker the second
+  #     "Restart" or "Uptime" is ignored.
+  # PL: identyfikatory encji z adresem MAC płytki. Domyślnie Home Assistant dostaje
+  #     identyfikator z samej nazwy encji, więc przy dwóch płytkach na jednym
+  #     brokerze drugi "Restart" albo "Uptime" jest pomijany.
+  discovery_unique_id_generator: mac
   # EN: no skip_cert_cn_check here: since ESPHome 2026.11 it switches TLS on.
   # PL: bez skip_cert_cn_check: od ESPHome 2026.11 ta opcja włącza TLS.
 
@@ -147,6 +154,11 @@ time:
       - 0.pool.ntp.org
   - platform: homeassistant
     id: ha_time
+
+# Restart button in Home Assistant / Przycisk restartu w Home Assistant
+button:
+  - platform: restart
+    name: "Restart"
 
 # Device telemetry, same block the XIAO example carries. These become Home
 # Assistant entities, which is what makes them reach InfluxDB and Grafana - the

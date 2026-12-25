@@ -127,6 +127,54 @@ jobs:
             -o build/test_cc1101_spectrum
           ./build/test_cc1101_spectrum
 
+      # A CC1101 that loses its settings while running must get them back.
+      - name: Test CC1101 recovery after a chip reset
+        run: |
+          g++ -std=c++17 -Wall -Wextra -Wno-unused-parameter \
+            -Itests/host/radio_stubs -Itests/host -Icomponents/wmbus_radio \
+            tests/host/test_cc1101_reset.cpp \
+            components/wmbus_radio/transceiver_cc1101.cpp \
+            components/wmbus_radio/transceiver.cpp \
+            components/wmbus_radio/decode3of6.cpp \
+            -o build/test_cc1101_reset
+          ./build/test_cc1101_reset
+
+      # The same for the SX1262.
+      - name: Test SX1262 recovery after a chip reset
+        run: |
+          g++ -std=c++17 -Wall -Wextra -Wno-unused-parameter \
+            -Itests/host/radio_stubs -Itests/host -Icomponents/wmbus_radio \
+            tests/host/test_sx1262_reset.cpp \
+            components/wmbus_radio/transceiver_sx1262.cpp \
+            components/wmbus_radio/transceiver.cpp \
+            components/wmbus_radio/decode3of6.cpp \
+            -o build/test_sx1262_reset
+          ./build/test_sx1262_reset
+
+      # The same for the SX1276.
+      - name: Test SX1276 recovery after a chip reset
+        run: |
+          g++ -std=c++17 -Wall -Wextra -Wno-unused-parameter \
+            -Itests/host/radio_stubs -Itests/host -Icomponents/wmbus_radio \
+            tests/host/test_sx1276_reset.cpp \
+            components/wmbus_radio/transceiver_sx1276.cpp \
+            components/wmbus_radio/transceiver.cpp \
+            components/wmbus_radio/decode3of6.cpp \
+            -o build/test_sx1276_reset
+          ./build/test_sx1276_reset
+
+      # The same for the LR1121 (behind its compile gate).
+      - name: Test LR1121 recovery after a chip reset
+        run: |
+          g++ -std=c++17 -Wall -Wextra -Wno-unused-parameter -DUSE_WMBUS_RADIO_LR1121 \
+            -Itests/host/radio_stubs -Itests/host -Icomponents/wmbus_radio \
+            tests/host/test_lr1121_reset.cpp \
+            components/wmbus_radio/transceiver_lr1121.cpp \
+            components/wmbus_radio/transceiver.cpp \
+            components/wmbus_radio/decode3of6.cpp \
+            -o build/test_lr1121_reset
+          ./build/test_lr1121_reset
+
       - name: Test how fast the SX1262 listens again after a frame
         run: |
           g++ -std=c++17 -Wall -Wextra -Wno-unused-parameter \

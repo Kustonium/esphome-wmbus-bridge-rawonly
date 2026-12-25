@@ -26,6 +26,7 @@ static const char *TAG = "LR1121";
 // the driver's own enumerations, not a datasheet reading, which is why the
 // source file is named rather than a datasheet table.
 // ---------------------------------------------------------------------------
+static constexpr uint16_t OC_GET_STATUS         = 0x0100;
 static constexpr uint16_t OC_GET_VERSION        = 0x0101;
 static constexpr uint16_t OC_READ_BUFFER8       = 0x010A;
 static constexpr uint16_t OC_GET_ERRORS         = 0x010D;
@@ -485,6 +486,48 @@ void LR1121::setup() {
     return;
   }
 
+  this->configure_chip_(true);
+
+  // At-rest baseline, deliberately taken after the radio is configured but
+  // before RX is ever armed: nothing has been received yet, so whatever these
+  // addresses hold now cannot be a position counter's value. Every later probe
+  // in the FIFO samples is only interpretable against this line. Read-only.
+  //
+  // Only when something actually uses those registers. On an ordinary node the
+  // baseline calibrates nothing, so reading four undocumented addresses there
+  // buys nobody anything.
+  if (this->undocumented_register_work_()) {
+    this->probe_registers_(this->probe_baseline_);
+    ESP_LOGI(TAG, "Register probe baseline (pre-RX, read-only): "
+                  "%08X=0x%08X %08X=0x%08X %08X=0x%08X %08X=0x%08X",
+             (unsigned) PROBE_ADDR[0], (unsigned) this->probe_baseline_[0],
+             (unsigned) PROBE_ADDR[1], (unsigned) this->probe_baseline_[1],
+             (unsigned) PROBE_ADDR[2], (unsigned) this->probe_baseline_[2],
+             (unsigned) PROBE_ADDR[3], (unsigned) this->probe_baseline_[3]);
+  }
+
+  this->restart_rx();
+
+  this->log_reg_status();
+}
+
+// ---------------------------------------------------------------------------
+// configure_chip_: everything a freshly reset chip needs before restart_rx().
+// boot = false: called again from the receiver task by restore_config_if_reset_().
+// ---------------------------------------------------------------------------
+void LR1121::configure_chip_(bool boot) {
+  // First on purpose: GetStatus sent as a command is the only thing that clears
+  // the reset source (UM 3.4.3), so a chip that is reset again half way through
+  // is still noticed at the next re-arm.
+  this->cmd_write_(OC_GET_STATUS, {});
+  if (boot) {
+    // A source that does not clear would set the chip up again at every re-arm.
+    this->reset_watch_ = this->read_reset_source_() == 0;
+    if (!this->reset_watch_)
+      ESP_LOGW(TAG, LOG_TR("The chip does not clear its reset status: a reset while running will not be noticed",
+                           "Uklad nie kasuje znacznika resetu: reset w trakcie pracy nie zostanie zauwazony"));
+  }
+
   this->cmd_write_(OC_SET_STANDBY, {STANDBY_RC});
   this->cmd_write_(OC_SET_REG_MODE, {REG_MODE_DCDC});
 
@@ -537,35 +580,49 @@ void LR1121::setup() {
   // sticky bit; without clearing between stages the final 0x0080 cannot tell
   // whether entering XOSC, image calibration or the full calibration raised
   // it.  Reading and clearing the diagnostic latch does not undo calibration.
-  this->errors_after_xosc_ = errors_after_xosc;
-  this->errors_after_image_ = errors_after_image;
-  this->errors_after_calibrate_ = errors_after_calibrate;
-  this->boot_errors_ = errors_after_xosc | errors_after_image | errors_after_calibrate;
+  if (boot) {
+    this->errors_after_xosc_ = errors_after_xosc;
+    this->errors_after_image_ = errors_after_image;
+    this->errors_after_calibrate_ = errors_after_calibrate;
+    this->boot_errors_ = errors_after_xosc | errors_after_image | errors_after_calibrate;
+  }
   this->cmd_write_(OC_CLEAR_ERRORS, {});
 
   this->configure_gfsk_();
+}
 
-  // At-rest baseline, deliberately taken after the radio is configured but
-  // before RX is ever armed: nothing has been received yet, so whatever these
-  // addresses hold now cannot be a position counter's value. Every later probe
-  // in the FIFO samples is only interpretable against this line. Read-only.
-  //
-  // Only when something actually uses those registers. On an ordinary node the
-  // baseline calibrates nothing, so reading four undocumented addresses there
-  // buys nobody anything.
-  if (this->undocumented_register_work_()) {
-    this->probe_registers_(this->probe_baseline_);
-    ESP_LOGI(TAG, "Register probe baseline (pre-RX, read-only): "
-                  "%08X=0x%08X %08X=0x%08X %08X=0x%08X %08X=0x%08X",
-             (unsigned) PROBE_ADDR[0], (unsigned) this->probe_baseline_[0],
-             (unsigned) PROBE_ADDR[1], (unsigned) this->probe_baseline_[1],
-             (unsigned) PROBE_ADDR[2], (unsigned) this->probe_baseline_[2],
-             (unsigned) PROBE_ADDR[3], (unsigned) this->probe_baseline_[3]);
-  }
+// Direct read (NOPs, no opcode), which leaves the source as it is; see
+// get_irq_status_(). 0 = no reset since the last GetStatus command, or the
+// answer is not a status.
+uint8_t LR1121::read_reset_source_() {
+  (void) this->wait_while_busy_();
+  this->delegate_->begin_transaction();
+  const uint8_t stat1 = this->delegate_->transfer((uint8_t) 0x00);
+  const uint8_t stat2 = this->delegate_->transfer((uint8_t) 0x00);
+  this->delegate_->end_transaction();
+  // Bits 7:4 of stat1 are unused (0), command status 3 means that data follows
+  // instead of the status. A module that does not answer reads 0x00 or 0xFF.
+  if ((stat1 & 0xF0) != 0 || ((stat1 >> 1) & 0x07) == 3) return 0;
+  const uint8_t source = stat2 >> 4;
+  return source <= 4 ? source : 0;  // 1 supply or NRESET, 2 NRESET, 3 system, 4 watchdog
+}
 
-  this->restart_rx();
-
-  this->log_reg_status();
+// Every re-arm: after a frame, and every 5 s of silence. Seen on a board
+// (2026-12-25, RESET pin pulled on purpose): a chip that is reset while running,
+// as by a dip of its supply, stays in standby without its TCXO and hears nothing
+// until the ESP is restarted. It keeps the reason of the reset until asked.
+void LR1121::restore_config_if_reset_() {
+  if (!this->reset_watch_) return;
+  const uint8_t source = this->read_reset_source_();
+  if (source == 0) return;
+  this->chip_reset_count_++;
+  ESP_LOGW(TAG,
+           LOG_TR("LR1121: the radio chip lost its settings (reset #%u since boot, source %u), setting it up again. "
+                  "If this repeats, check the 3.3 V supply and the wiring of the module",
+                  "LR1121: uklad radiowy stracil ustawienia (reset nr %u od startu, zrodlo %u), ustawiam go od nowa. "
+                  "Jesli to sie powtarza, sprawdz zasilanie 3,3 V i polaczenia modulu"),
+           (unsigned) this->chip_reset_count_, (unsigned) source);
+  this->configure_chip_(false);
 }
 
 void LR1121::configure_gfsk_() {
@@ -643,7 +700,10 @@ void LR1121::configure_gfsk_() {
            this->configured_frequency_hz_ / 1000000.0f, (unsigned) bitrate,
            (unsigned) this->deviation_hz_, (unsigned) this->rx_bandwidth_, (unsigned) this->payload_length_,
            this->rx_boosted_ ? "on" : "off");
-  this->rf_params_str_ = buf;
+  // The main task reads this string; after setup() the text is the same, so it
+  // is not written again from the receiver task.
+  if (this->rf_params_str_ != buf)
+    this->rf_params_str_ = buf;
 
   if (this->listen_mode_ == LISTEN_MODE_S1) {
     ESP_LOGI(TAG, "S1: modem 32768 b/s, sync 0x54 0x76 0x96 (24 bit). Capture starts on "
@@ -659,6 +719,7 @@ void LR1121::configure_gfsk_() {
 // ---------------------------------------------------------------------------
 
 void LR1121::restart_rx() {
+  this->restore_config_if_reset_();
   // S1 returns early because its sync word is three bytes rather than two. Every
   // other step below has to be repeated here by hand, which is exactly how the
   // expected-length register came to be skipped in this mode until 2026-09-23:

@@ -2,6 +2,57 @@
 
 [English version](RELEASE_NOTES.md)
 
+## LR1121: sam wraca po resecie układu radiowego
+
+- **Jeśli LR1121 straci ustawienia w trakcie pracy, na przykład po krótkim spadku zasilania, płytka sama ustawi go od nowa**, najpóźniej po 5 sekundach. Dotąd układ zostawał w stanie czuwania, bo nikt nie włączał ponownie jego zegara (TCXO), i do restartu płytki nie przychodziła ani jedna ramka. Wi-Fi, MQTT i log wyglądały normalnie.
+- W logu pojawia się wtedy **`LR1121: the radio chip lost its settings (reset #1 since boot, source 1)`** (z `log_language: pl`: `uklad radiowy stracil ustawienia`). Jeśli to się powtarza, sprawdź zasilanie 3,3 V i połączenia modułu. Patrz **[Radio jest aktywne, ale nie ma linii `Have data`](https://github.com/Kustonium/esphome-wmbus-bridge-rawonly/blob/main/docs/TROUBLESHOOTING_PL.md#12-radio-jest-aktywne-ale-nie-ma-linii-have-data)**.
+- Błąd odtworzono na płytce 25.12.2026 (Waveshare ESP32-S3-LR1121-HF), resetując układ celowo: ramki przestały przychodzić, a dwie płytki obok odbierały dalej. Nie wiadomo, jak często zdarza się sam. **Z poprawką ta sama płytka wróciła do odbioru w niecałą sekundę, a następna ramka przyszła 1,1 sekundy po resecie, bez restartu.** [Testy na komputerze](https://github.com/Kustonium/esphome-wmbus-bridge-rawonly/blob/main/tests/README_PL.md) z symulowanym układem sprawdzają ją we wszystkich trybach nasłuchu i w trakcie skanu widma.
+- Poza tym odbiór się nie zmienia: przy każdym włączeniu odbiornika dodatkowo czytany jest stan układu. Teraz mają to wszystkie cztery układy radiowe.
+
+---
+
+## SX1276: sam wraca po resecie układu radiowego
+
+- **Jeśli SX1276 straci ustawienia w trakcie pracy, na przykład po krótkim spadku zasilania, płytka sama ustawi go od nowa**, najpóźniej po 5 sekundach. Dotąd zostawał na ustawieniach fabrycznych: odbierał, ale na 434 MHz, więc do restartu płytki nie przychodziła ani jedna ramka. Wi-Fi, MQTT i log wyglądały normalnie.
+- W logu pojawia się wtedy **`SX1276: the radio chip lost its settings (reset #1 since boot)`** (z `log_language: pl`: `uklad radiowy stracil ustawienia`). Jeśli to się powtarza, sprawdź zasilanie 3,3 V i połączenia modułu. Patrz **[Radio jest aktywne, ale nie ma linii `Have data`](https://github.com/Kustonium/esphome-wmbus-bridge-rawonly/blob/main/docs/TROUBLESHOOTING_PL.md#12-radio-jest-aktywne-ale-nie-ma-linii-have-data)**.
+- Błąd odtworzono na płytce 25.12.2026 (LilyGO T3-S3), resetując układ celowo: ramki przestały przychodzić, a płytka obok odbierała je co 1-2 sekundy. Nie wiadomo, jak często zdarza się sam. **Z poprawką ta sama płytka odzyskała ustawienia w niecałe 0,1 s, a następna ramka przyszła 7 sekund po resecie, bez restartu.** [Testy na komputerze](https://github.com/Kustonium/esphome-wmbus-bridge-rawonly/blob/main/tests/README_PL.md) z symulowanym układem sprawdzają ją we wszystkich trybach nasłuchu, także gdy układ zresetuje się ponownie w trakcie ustawiania.
+- Poza tym odbiór się nie zmienia: przy każdym włączeniu odbiornika czytany jest jeden rejestr więcej.
+
+---
+
+## SX1262: sam wraca po resecie układu radiowego
+
+- **Jeśli SX1262 straci ustawienia w trakcie pracy, na przykład po krótkim spadku zasilania, płytka sama ustawi go od nowa**, najpóźniej po 5 sekundach. Dotąd układ zostawał w stanie czuwania, bo nikt nie włączał ponownie jego zegara (TCXO), i do restartu płytki nie przychodziła ani jedna ramka. Wi-Fi, MQTT i log wyglądały normalnie.
+- W logu pojawia się wtedy **`SX1262: the radio chip lost its settings (reset #1 since boot)`** (z `log_language: pl`: `uklad radiowy stracil ustawienia`). Jeśli to się powtarza, sprawdź zasilanie 3,3 V i połączenia modułu. Patrz **[Radio jest aktywne, ale nie ma linii `Have data`](https://github.com/Kustonium/esphome-wmbus-bridge-rawonly/blob/main/docs/TROUBLESHOOTING_PL.md#12-radio-jest-aktywne-ale-nie-ma-linii-have-data)**.
+- Błąd odtworzono na płytce 25.12.2026 (XIAO ESP32-S3 + SX1262), resetując układ celowo: przez 6 minut ani jednej ramki, a płytka obok odbierała dalej. Nie wiadomo, jak często zdarza się sam. **Z poprawką ta sama płytka wróciła do odbioru w niecałe 0,1 s, a następna ramka przyszła 2,4 sekundy po resecie, bez restartu.** [Testy na komputerze](https://github.com/Kustonium/esphome-wmbus-bridge-rawonly/blob/main/tests/README_PL.md) z symulowanym układem sprawdzają ją we wszystkich trybach nasłuchu i w trakcie skanu widma.
+- Poza tym odbiór się nie zmienia: przy każdym włączeniu odbiornika czytany jest jeden lub dwa rejestry więcej.
+
+---
+
+## CC1101: sam wraca po resecie układu radiowego
+
+- **Jeśli CC1101 straci ustawienia w trakcie pracy, na przykład po krótkim spadku zasilania, płytka sama ustawi go od nowa**, najpóźniej po 5 sekundach. Dotąd zostawał na ustawieniach fabrycznych: zgłaszał, że odbiera, ale na 800 MHz, więc do restartu płytki nie przychodziła ani jedna ramka. Wi-Fi, MQTT i log wyglądały normalnie.
+- W logu pojawia się wtedy **`CC1101: the radio chip lost its settings (reset #1 since boot)`** (z `log_language: pl`: `uklad radiowy stracil ustawienia`). Jeśli to się powtarza, sprawdź zasilanie 3,3 V i połączenia modułu. Patrz **[Radio jest aktywne, ale nie ma linii `Have data`](https://github.com/Kustonium/esphome-wmbus-bridge-rawonly/blob/main/docs/TROUBLESHOOTING_PL.md#12-radio-jest-aktywne-ale-nie-ma-linii-have-data)**.
+- Błąd odtworzono na płytce 24.12.2026, resetując układ celowo. Nie wiadomo, jak często zdarza się sam. **Z poprawką ta sama płytka odzyskała wszystkie ustawienia w ok. 10 ms, a następną ramkę odebrała po sekundzie, bez restartu.** [Testy na komputerze](https://github.com/Kustonium/esphome-wmbus-bridge-rawonly/blob/main/tests/README_PL.md) z symulowanym układem sprawdzają ją we wszystkich trybach nasłuchu i w trakcie skanu widma.
+- Poza tym odbiór się nie zmienia: przy każdym włączeniu odbiornika czytane są dwa rejestry więcej.
+
+---
+
+## Przykłady: przycisk restartu
+
+- Każdy [przykład dla płytki](https://github.com/Kustonium/esphome-wmbus-bridge-rawonly/tree/main/examples) ma teraz przycisk **Restart**, więc płytkę można zrestartować z Home Assistant bez wyciągania wtyczki. Żeby dodać go do własnego pliku, wklej to od lewej krawędzi; jeśli plik ma już `button:`, dopisz pod nim tylko dwie ostatnie linie:
+
+```yaml
+button:
+  - platform: restart
+    name: "Restart"
+```
+
+- **Dwie płytki lub więcej na jednym brokerze:** przykłady mają teraz w `mqtt:` linię `discovery_unique_id_generator: mac`. Bez niej Home Assistant rozróżnia encje z MQTT tylko po nazwie, więc **Restart**, **Uptime** albo **WiFi RSSI** drugiej płytki w ogóle się nie pojawia (zauważone 25.12.2026 przy dwóch płytkach). We własnym pliku dopisz tę linię w `mqtt:` na każdej płytce. Encje, które płytka już miała, mogą się wtedy pojawić drugi raz z nowym identyfikatorem; stare, niedostępne usuń.
+- Węzły przedłużacza w `examples/repeater-espnow` są bez zmian.
+
+---
+
 ## CC1101: skaner widma
 
 - **`spectrum_scanner: true`** (domyślnie `false`) działa teraz także z `radio_type: CC1101`: to samo przemiatanie, tematy i limity co na LR1121 i SX1262, dla zakładki **Analizator widma** w dodatku Home Assistant. SX1276 nadal odrzuca tę opcję. Patrz **[Skaner widma](https://github.com/Kustonium/esphome-wmbus-bridge-rawonly/blob/main/docs/CONFIG_REFERENCE_MINIMAL_PL.md#skaner-widma)**.

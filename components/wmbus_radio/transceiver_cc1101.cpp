@@ -603,6 +603,27 @@ void CC1101::apply_radio_profile_() {
   delay(2);
 }
 
+// Every re-arm: after a frame, and every 5 s of silence. Without this a chip that
+// was reset by a dip of its supply stayed on its reset values until the ESP was
+// restarted: 800 MHz, MARCSTATE = RX, and not one frame (seen on a board,
+// 2026-12-24, with SRES sent on purpose). The caller has put the chip in IDLE.
+void CC1101::restore_config_if_reset_() {
+  const bool reset = cc1101_looks_reset(this->read_reg_(REG_PKTCTRL0), this->read_reg_(REG_FREND1));
+  if (!reset && !this->config_incomplete_) return;
+  if (reset) {
+    this->chip_reset_count_++;
+    ESP_LOGW(TAG,
+             LOG_TR("CC1101: the radio chip lost its settings (reset #%u since boot), setting it up again. "
+                    "If this repeats, check the 3.3 V supply and the wiring of the module",
+                    "CC1101: uklad radiowy stracil ustawienia (reset nr %u od startu), ustawiam go od nowa. "
+                    "Jesli to sie powtarza, sprawdz zasilanie 3,3 V i polaczenia modulu"),
+             (unsigned) this->chip_reset_count_);
+  }
+  const uint32_t failed_before = this->reg_failed_count_;
+  this->apply_radio_profile_();
+  this->config_incomplete_ = this->reg_failed_count_ != failed_before;
+}
+
 bool CC1101::validate_startup_config_() {
   const uint8_t partnum = this->read_status_(REG_PARTNUM);
   const uint8_t version = this->read_status_(REG_VERSION);
@@ -1111,6 +1132,7 @@ void CC1101::restart_rx() {
     // task raw-drains and packet.cpp decodes the Manchester chips.
     sync2 = 0x96;
     if (!this->flush_rx_()) return;
+    this->restore_config_if_reset_();
     this->write_reg_verified_(REG_SYNC1, 0x76);
     this->write_reg_verified_(REG_SYNC0, sync2);
     this->chunk_len_ = 0;
@@ -1138,6 +1160,7 @@ void CC1101::restart_rx() {
   sync2 = 0x3D;
 
   if (!this->flush_rx_()) return;
+  this->restore_config_if_reset_();
   this->set_sync_word_(sync2);
   this->chunk_len_ = 0;
   this->chunk_idx_ = 0;
