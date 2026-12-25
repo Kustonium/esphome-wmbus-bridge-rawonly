@@ -2,6 +2,57 @@
 
 [Polska wersja](RELEASE_NOTES_PL.md)
 
+## LR1121: comes back by itself after a reset of the radio chip
+
+- **If the LR1121 loses its settings while the board is running, for example after a short dip of its supply, the board now sets it up again by itself**, at the latest 5 seconds later. Until now the chip stayed in standby, because nothing switched on its clock (TCXO) again, and not one frame came in until the board was restarted. Wi-Fi, MQTT and the log looked normal.
+- The log then says **`LR1121: the radio chip lost its settings (reset #1 since boot, source 1)`**. If this repeats, check the 3.3 V supply and the wiring of the module. See **[Radio is active, but there are no `Have data` lines](https://github.com/Kustonium/esphome-wmbus-bridge-rawonly/blob/main/docs/TROUBLESHOOTING.md#12-radio-is-active-but-there-are-no-have-data-lines)**.
+- The fault was reproduced on a board on 2026-12-25 (Waveshare ESP32-S3-LR1121-HF) by resetting the chip on purpose: no more frames, while two boards next to it kept receiving. How often it happens by itself is not known. **With the fix, the same board was receiving again in less than a second, and the next frame came in 1.1 seconds after the reset, without a restart.** [Host tests](https://github.com/Kustonium/esphome-wmbus-bridge-rawonly/blob/main/tests/README.md) with a simulated chip check it in all listen modes and during a spectrum scan.
+- Reception is otherwise unchanged: the status of the chip is read once more each time the receiver is armed. All four radio chips have this now.
+
+---
+
+## SX1276: comes back by itself after a reset of the radio chip
+
+- **If the SX1276 loses its settings while the board is running, for example after a short dip of its supply, the board now sets it up again by itself**, at the latest 5 seconds later. Until now it stayed on its factory settings: it was receiving, but on 434 MHz, so not one frame came in until the board was restarted. Wi-Fi, MQTT and the log looked normal.
+- The log then says **`SX1276: the radio chip lost its settings (reset #1 since boot)`**. If this repeats, check the 3.3 V supply and the wiring of the module. See **[Radio is active, but there are no `Have data` lines](https://github.com/Kustonium/esphome-wmbus-bridge-rawonly/blob/main/docs/TROUBLESHOOTING.md#12-radio-is-active-but-there-are-no-have-data-lines)**.
+- The fault was reproduced on a board on 2026-12-25 (LilyGO T3-S3) by resetting the chip on purpose: no more frames, while another board next to it received one every 1-2 seconds. How often it happens by itself is not known. **With the fix, the same board had its settings back within 0.1 s, and the next frame came in 7 seconds after the reset, without a restart.** [Host tests](https://github.com/Kustonium/esphome-wmbus-bridge-rawonly/blob/main/tests/README.md) with a simulated chip check it in all listen modes, also when the chip is reset again while it is being set up.
+- Reception is otherwise unchanged: one more register is read each time the receiver is armed.
+
+---
+
+## SX1262: comes back by itself after a reset of the radio chip
+
+- **If the SX1262 loses its settings while the board is running, for example after a short dip of its supply, the board now sets it up again by itself**, at the latest 5 seconds later. Until now the chip stayed in standby, because nothing switched on its clock (TCXO) again, and not one frame came in until the board was restarted. Wi-Fi, MQTT and the log looked normal.
+- The log then says **`SX1262: the radio chip lost its settings (reset #1 since boot)`**. If this repeats, check the 3.3 V supply and the wiring of the module. See **[Radio is active, but there are no `Have data` lines](https://github.com/Kustonium/esphome-wmbus-bridge-rawonly/blob/main/docs/TROUBLESHOOTING.md#12-radio-is-active-but-there-are-no-have-data-lines)**.
+- The fault was reproduced on a board on 2026-12-25 (XIAO ESP32-S3 + SX1262) by resetting the chip on purpose: not one frame for 6 minutes, while another board next to it kept receiving. How often it happens by itself is not known. **With the fix, the same board was receiving again within 0.1 s, and the next frame came in 2.4 seconds after the reset, without a restart.** [Host tests](https://github.com/Kustonium/esphome-wmbus-bridge-rawonly/blob/main/tests/README.md) with a simulated chip check it in all listen modes and during a spectrum scan.
+- Reception is otherwise unchanged: one or two more registers are read each time the receiver is armed.
+
+---
+
+## CC1101: comes back by itself after a reset of the radio chip
+
+- **If the CC1101 loses its settings while the board is running, for example after a short dip of its supply, the board now sets it up again by itself**, at the latest 5 seconds later. Until now it stayed on its factory settings: it reported that it was receiving, but on 800 MHz, so not one frame came in until the board was restarted. Wi-Fi, MQTT and the log looked normal.
+- The log then says **`CC1101: the radio chip lost its settings (reset #1 since boot)`**. If this repeats, check the 3.3 V supply and the wiring of the module. See **[Radio is active, but there are no `Have data` lines](https://github.com/Kustonium/esphome-wmbus-bridge-rawonly/blob/main/docs/TROUBLESHOOTING.md#12-radio-is-active-but-there-are-no-have-data-lines)**.
+- The fault was reproduced on a board on 2026-12-24 by resetting the chip on purpose. How often it happens by itself is not known. **With the fix, the same board had all its settings back within about 10 ms and received the next frame a second later, without a restart.** [Host tests](https://github.com/Kustonium/esphome-wmbus-bridge-rawonly/blob/main/tests/README.md) with a simulated chip check it in all listen modes and during a spectrum scan.
+- Reception is otherwise unchanged: two more registers are read each time the receiver is armed.
+
+---
+
+## Examples: restart button
+
+- Every [board example](https://github.com/Kustonium/esphome-wmbus-bridge-rawonly/tree/main/examples) now has a **Restart** button, so a board can be restarted from Home Assistant without unplugging it. To add it to your own file, paste this at the left edge; if the file already has `button:`, add only the last two lines under it:
+
+```yaml
+button:
+  - platform: restart
+    name: "Restart"
+```
+
+- **Two or more boards on one broker:** the examples now have `discovery_unique_id_generator: mac` under `mqtt:`. Without it, Home Assistant tells the entities it gets over MQTT apart by their name only, so the second board's **Restart**, **Uptime** or **WiFi RSSI** never shows up (seen on 2026-12-25 with two boards). In your own file, add that line under `mqtt:` on every board. Entities that a board already has may then appear once more under a new ID; delete the old, unavailable ones.
+- The repeater nodes in `examples/repeater-espnow` are unchanged.
+
+---
+
 ## CC1101: spectrum scanner
 
 - **`spectrum_scanner: true`** (default `false`) now also works with `radio_type: CC1101`: the same sweep, topics and limits as on the LR1121 and SX1262, for the Home Assistant add-on's **Spectrum analyzer** tab. SX1276 still refuses the option. See **[Spectrum scanner](https://github.com/Kustonium/esphome-wmbus-bridge-rawonly/blob/main/docs/CONFIG_REFERENCE_MINIMAL.md#spectrum-scanner)**.

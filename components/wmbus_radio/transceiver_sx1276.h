@@ -80,6 +80,12 @@ class SX1276 : public RadioTransceiver {
   // SAFE only when caller knows at least 'len' bytes are already in FIFO.
   void spi_read_burst_(uint8_t address, uint8_t *dst, size_t len);
 
+  // Everything except the operating mode; restart_rx() puts the chip in RX.
+  void configure_chip_(bool boot);
+  // Sets the chip up again when it was reset while running.
+  void restore_config_if_reset_();
+  uint32_t chip_reset_count_{0};
+
   // Drain one safe chunk or one safe tail byte if available.
   optional<uint8_t> drain_fifo_once_();
 

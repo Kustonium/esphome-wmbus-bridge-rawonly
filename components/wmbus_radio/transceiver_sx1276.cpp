@@ -26,6 +26,7 @@ static constexpr uint8_t REG_RX_CONFIG       = 0x0D;
 static constexpr uint8_t REG_RX_BW           = 0x12;
 static constexpr uint8_t REG_PREAMBLE_DETECT = 0x1F;
 static constexpr uint8_t REG_SYNC_CONFIG     = 0x27;
+static constexpr uint8_t REG_PACKET_CONFIG1  = 0x30;
 static constexpr uint8_t REG_IRQ_FLAGS1      = 0x3E;
 static constexpr uint8_t REG_AFC_MSB         = 0x1B;
 static constexpr uint8_t REG_FEI_MSB         = 0x1D;
@@ -232,6 +233,29 @@ void SX1276::setup() {
     return;
   }
 
+  this->configure_chip_(true);
+
+  this->chunk_len_ = 0;
+  this->chunk_idx_ = 0;
+  this->frame_active_ = false;
+
+  // Boot snapshot for log_reg_status(). Read here because radio_recv does not
+  // exist yet; log_reg_status() runs later in the main task and must not use SPI.
+  // diag_verbose_ is not set yet at this point (Radio::setup() applies it after
+  // the transceiver's setup), so the bank is always captured and printed only
+  // when log_reg_status() finds diag_verbose_ on.
+  this->capture_boot_status_();
+
+  ESP_LOGV(TAG, "SX1276 setup done (burst + tail-gap bridge)");
+}
+
+// Every register a freshly reset chip needs before restart_rx().
+// boot = false: called again from the receiver task by restore_config_if_reset_().
+void SX1276::configure_chip_(bool boot) {
+  // First on purpose: restore_config_if_reset_() reads this register, so a chip
+  // that is reset again half way through is still noticed at the next re-arm.
+  this->spi_write(REG_PACKET_CONFIG1, (uint8_t) 0);  // no hardware CRC
+
   const uint32_t frf = ((uint64_t) this->configured_frequency_hz_ * (1 << 19)) / F_OSC;
   this->spi_write(0x06, {BYTE(frf, 2), BYTE(frf, 1), BYTE(frf, 0)});
 
@@ -242,7 +266,7 @@ void SX1276::setup() {
   this->spi_write(0x12, {rxbw_val, afcbw_val});
 
   const uint16_t freq_dev = (this->listen_mode_ == LISTEN_MODE_C1) ? 45000 : 50000;
-  {
+  if (boot) {  // a std::string the main task reads: never written while running
     char buf[112];
     snprintf(buf, sizeof(buf), "freq=%.3fMHz fdev=%ukHz RxBW=%s AfcBW=%s",
              this->configured_frequency_hz_ / 1000000.0f,
@@ -303,7 +327,6 @@ void SX1276::setup() {
   else
     this->spi_write(0x27, {sync_cfg, 0x54, 0x3D});
 
-  this->spi_write(0x30, (uint8_t) 0);  // no hardware CRC
   this->spi_write(0x32, (uint8_t) 0);  // unlimited packet mode
 
   // Threshold = CHUNK_SIZE - 1, so FifoLevel means FIFO has at least CHUNK_SIZE bytes.
@@ -314,19 +337,26 @@ void SX1276::setup() {
   this->spi_write(REG_DIO_MAPPING1, (uint8_t) (0b00 << 4));
 
   this->spi_write(0x0E, (uint8_t) 0b111);  // RSSI smoothing
+}
 
-  this->chunk_len_ = 0;
-  this->chunk_idx_ = 0;
-  this->frame_active_ = false;
-
-  // Boot snapshot for log_reg_status(). Read here because radio_recv does not
-  // exist yet; log_reg_status() runs later in the main task and must not use SPI.
-  // diag_verbose_ is not set yet at this point (Radio::setup() applies it after
-  // the transceiver's setup), so the bank is always captured and printed only
-  // when log_reg_status() finds diag_verbose_ on.
-  this->capture_boot_status_();
-
-  ESP_LOGV(TAG, "SX1276 setup done (burst + tail-gap bridge)");
+// Every re-arm: after a frame, and every 5 s of silence. Seen on a board
+// (2026-12-25, RESET pin pulled on purpose): a chip that is reset while running,
+// as by a dip of its supply, goes back to RX, but on 434 MHz and 4.8 kbps, and
+// hears nothing until the ESP is restarted.
+//
+// The sign is RegPacketConfig1: 0x90 after a reset (datasheet, and read on the
+// board), always 0x00 here. A module that does not answer reads 0x00 or 0xFF.
+void SX1276::restore_config_if_reset_() {
+  if (this->spi_read(REG_PACKET_CONFIG1) != 0x90) return;
+  this->chip_reset_count_++;
+  ESP_LOGW(TAG,
+           LOG_TR("SX1276: the radio chip lost its settings (reset #%u since boot), setting it up again. "
+                  "If this repeats, check the 3.3 V supply and the wiring of the module",
+                  "SX1276: uklad radiowy stracil ustawienia (reset nr %u od startu), ustawiam go od nowa. "
+                  "Jesli to sie powtarza, sprawdz zasilanie 3,3 V i polaczenia modulu"),
+           (unsigned) this->chip_reset_count_);
+  this->spi_write(REG_OP_MODE, (uint8_t) 0b001);  // standby
+  this->configure_chip_(false);
 }
 
 // Prints the snapshot taken at the end of setup(). No SPI here: this runs in
@@ -524,6 +554,7 @@ optional<uint8_t> SX1276::read() {
 }
 
 void SX1276::restart_rx() {
+  this->restore_config_if_reset_();
   if (this->listen_mode_ == LISTEN_MODE_S1) {
     this->spi_write(REG_OP_MODE, (uint8_t) 0b001);  // standby
     this->spi_write(0x28, {0x54, 0x76, 0x96});

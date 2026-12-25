@@ -317,6 +317,11 @@ tcxo_pin: GPIO12
 The board cannot tell by itself how it is wired. If you write the file yourself, check the
 schematic or the vendor documentation.
 
+If the board was receiving and then went silent, restart it. If the frames come back, the radio
+chip had probably lost its settings, for example after a short dip of its supply. Current
+versions repair this by themselves and write `the radio chip lost its settings` to the log. If you see that
+line again and again, check the 3.3 V supply and the wires to the module.
+
 ## 13. Frames arrive, but few of them - and every RSSI sits in a narrow band
 
 This one is deceptive because nothing looks broken. Messages arrive correct, diagnostics says

@@ -203,6 +203,11 @@ class SX1262 : public RadioTransceiver {
   // SetModulationParams + SetPacketParams for frame reception. setup() works
   // the three values below out; the spectrum scanner sends them again at its end.
   void send_gfsk_params_();
+  // Gain, TCXO, calibration, frequency, modulation, interrupts, sync word.
+  void configure_chip_(bool boot);
+  // Sets the chip up again when it was reset while running.
+  void restore_config_if_reset_();
+  uint32_t chip_reset_count_{0};
   void set_sync_word_(uint8_t sync2);
   void set_s1_sync_word_();
 

@@ -1359,6 +1359,46 @@ void SX1262::setup() {
   this->capture_candidate_registers_(this->reset_register_snapshot_);
   this->reset_register_snapshot_valid_ = true;
 
+  this->configure_chip_(true);
+
+  // Device errors after a complete init.
+  //
+  // A snapshot already existed, but it lives in capture_rx_stream_() and fires
+  // on the first captured frame - i.e. never, in the one case worth diagnosing,
+  // where nothing is being received. Reading the register here costs one SPI
+  // transfer at boot and is the only evidence that the calibration above
+  // actually took: XOSC_START_ERR means the TCXO never started, PLL_CALIB_ERR
+  // means the recalibration itself failed. Both are silent otherwise.
+  {
+    uint8_t de[2]{};
+    this->cmd_read_(CMD_GET_DEVICE_ERRORS, {}, de, sizeof(de));
+    const uint16_t errors = u16be_(de);
+    if (errors & DEV_ERR_RX_RELEVANT) {
+      char names[128];
+      dev_err_names_(errors, names, sizeof(names));
+      ESP_LOGE(TAG,
+               LOG_TR("Device errors after setup: 0x%04X%s. "
+                      "Calibration, reference or PLL did not come up - receive sensitivity is degraded.",
+                      "Bledy ukladu po inicjalizacji: 0x%04X%s. "
+                      "Kalibracja, wzorzec lub PLL nie wystartowaly - czulosc odbioru jest obnizona."),
+               errors, names);
+    } else {
+      ESP_LOGI(TAG, LOG_TR("Device errors after setup: 0x%04X", "Bledy ukladu po inicjalizacji: 0x%04X"), errors);
+    }
+  }
+
+  this->restart_rx();
+  // Last SPI access of setup(): the boot snapshot that log_reg_status() prints
+  // later. radio_recv does not exist yet, so nothing else is on the bus.
+  this->capture_boot_status_();
+  ESP_LOGV(TAG, "SX1262 setup done");
+}
+
+// ---------------------------------------------------------------------------
+// configure_chip_: everything a freshly reset chip needs before restart_rx().
+// boot = false: called again from the receiver task by restore_config_if_reset_().
+// ---------------------------------------------------------------------------
+void SX1262::configure_chip_(bool boot) {
   // Apply RX gain (datasheet values)
   const uint8_t gain =
       (this->rx_gain_ == SX1262RxGain::POWER_SAVING) ? RX_GAIN_POWER_SAVING : RX_GAIN_BOOSTED;
@@ -1471,7 +1511,7 @@ void SX1262::setup() {
   if (this->clear_device_errors_on_boot_) {
     uint8_t de[2]{};
     this->cmd_read_(CMD_GET_DEVICE_ERRORS, {}, de, sizeof(de));
-    this->boot_dev_err_before_ = u16be_(de);
+    const uint16_t before = u16be_(de);
 
     // ClearDeviceErrors can be ignored outside standby; setup() has not left
     // STANDBY_RC since it was entered above, but say so explicitly rather than
@@ -1482,11 +1522,15 @@ void SX1262::setup() {
     delay(2);
 
     this->cmd_read_(CMD_GET_DEVICE_ERRORS, {}, de, sizeof(de));
-    this->boot_dev_err_after_ = u16be_(de);
-    this->boot_dev_err_valid_ = true;
+    const uint16_t after = u16be_(de);
+    if (boot) {
+      this->boot_dev_err_before_ = before;
+      this->boot_dev_err_after_ = after;
+      this->boot_dev_err_valid_ = true;
+    }
 
     ESP_LOGI(TAG, LOG_TR("Device errors cleared on boot: 0x%04X -> 0x%04X", "Bledy ukladu wyczyszczone przy starcie: 0x%04X -> 0x%04X"),
-             this->boot_dev_err_before_, this->boot_dev_err_after_);
+             before, after);
   }
 
   this->cmd_write_(CMD_SET_PACKET_TYPE, {PACKET_TYPE_GFSK});
@@ -1558,7 +1602,7 @@ void SX1262::setup() {
     }
   }
 
-  {
+  if (boot) {  // a std::string the main task reads: never written while running
     char buf[96];
     snprintf(buf, sizeof(buf), "freq=%.3fMHz bitrate=%lukbps fdev=%lukHz BT=0.5 RxBW=%s%s",
              this->configured_frequency_hz_ / 1000000.0f,
@@ -1578,38 +1622,37 @@ void SX1262::setup() {
   // Keep the fast RX_DONE-only path by default. When adaptive long-stream hold
   // is active, restart_rx() will reconfigure this to include SYNC_WORD_VALID.
   this->configure_irq_params_();
+  // The sync word last: restart_rx() takes a missing one for a chip that lost its
+  // settings.
+  if (this->listen_mode_ == LISTEN_MODE_S1)
+    this->set_s1_sync_word_();
+  else
+    this->set_sync_word_(0x3D);
+}
 
-  // Device errors after a complete init.
-  //
-  // A snapshot already existed, but it lives in capture_rx_stream_() and fires
-  // on the first captured frame - i.e. never, in the one case worth diagnosing,
-  // where nothing is being received. Reading the register here costs one SPI
-  // transfer at boot and is the only evidence that the calibration above
-  // actually took: XOSC_START_ERR means the TCXO never started, PLL_CALIB_ERR
-  // means the recalibration itself failed. Both are silent otherwise.
-  {
-    uint8_t de[2]{};
-    this->cmd_read_(CMD_GET_DEVICE_ERRORS, {}, de, sizeof(de));
-    const uint16_t errors = u16be_(de);
-    if (errors & DEV_ERR_RX_RELEVANT) {
-      char names[128];
-      dev_err_names_(errors, names, sizeof(names));
-      ESP_LOGE(TAG,
-               LOG_TR("Device errors after setup: 0x%04X%s. "
-                      "Calibration, reference or PLL did not come up - receive sensitivity is degraded.",
-                      "Bledy ukladu po inicjalizacji: 0x%04X%s. "
-                      "Kalibracja, wzorzec lub PLL nie wystartowaly - czulosc odbioru jest obnizona."),
-               errors, names);
-    } else {
-      ESP_LOGI(TAG, LOG_TR("Device errors after setup: 0x%04X", "Bledy ukladu po inicjalizacji: 0x%04X"), errors);
-    }
-  }
-
-  this->restart_rx();
-  // Last SPI access of setup(): the boot snapshot that log_reg_status() prints
-  // later. radio_recv does not exist yet, so nothing else is on the bus.
-  this->capture_boot_status_();
-  ESP_LOGV(TAG, "SX1262 setup done");
+// Every re-arm: after a frame, and every 5 s of silence. Seen on a board
+// (2026-12-25, RESET pin pulled on purpose): a chip that is reset while running,
+// as by a dip of its supply, stays in STDBY_RC with XOSC_START_ERR, because
+// nothing powers its TCXO, and hears nothing until the ESP is restarted.
+//
+// Two signs. The first sync byte is 0x54 in every listen mode; after the reset it
+// read 0x97, but the datasheet gives no reset value, so anything else counts.
+// RX gain is documented to come back as 0x94 (Table 12-1), which tells only when
+// boosted (0x96) was set. 0x00 and 0xFF are a module that does not answer.
+void SX1262::restore_config_if_reset_() {
+  const uint8_t sync0 = this->read_register8_(REG_SYNC_WORD_0);
+  const bool sync_lost = sync0 != 0x54 && sync0 != 0x00 && sync0 != 0xFF;
+  const bool gain_lost = this->rx_gain_ != SX1262RxGain::POWER_SAVING &&
+                         this->read_register8_(REG_RX_GAIN) == RX_GAIN_POWER_SAVING;
+  if (!sync_lost && !gain_lost) return;
+  this->chip_reset_count_++;
+  ESP_LOGW(TAG,
+           LOG_TR("SX1262: the radio chip lost its settings (reset #%u since boot), setting it up again. "
+                  "If this repeats, check the 3.3 V supply and the wiring of the module",
+                  "SX1262: uklad radiowy stracil ustawienia (reset nr %u od startu), ustawiam go od nowa. "
+                  "Jesli to sie powtarza, sprawdz zasilanie 3,3 V i polaczenia modulu"),
+           (unsigned) this->chip_reset_count_);
+  this->configure_chip_(false);
 }
 
 // ---------------------------------------------------------------------------
@@ -1806,6 +1849,7 @@ void SX1262::log_reg_status() {
 // ---------------------------------------------------------------------------
 void SX1262::restart_rx() {
   FastBusy fast(this->busy_fast_);
+  this->restore_config_if_reset_();
   if (this->listen_mode_ == LISTEN_MODE_S1) {
     this->set_s1_sync_word_();
     this->cmd_write_(CMD_CLEAR_IRQ_STATUS, {0xFF, 0xFF});

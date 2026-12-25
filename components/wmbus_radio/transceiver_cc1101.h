@@ -136,6 +136,10 @@ class CC1101 : public RadioTransceiver {
   // write attempts the profile needed in total.
   uint32_t reg_failed_count_{0};
   uint32_t reg_retry_count_{0};
+  // The chip lost its settings while running: how often, and whether the last
+  // attempt to write them back left a register without its value.
+  uint32_t chip_reset_count_{0};
+  bool config_incomplete_{false};
 
   // Spectrum scanner: when the receiver started on the current point, and
   // whether that point can be read at all.
@@ -145,6 +149,7 @@ class CC1101 : public RadioTransceiver {
 
   void reset_cc1101_();
   void apply_radio_profile_();
+  void restore_config_if_reset_();
   bool validate_startup_config_();
   bool set_frequency_(uint32_t frequency_hz);
   void set_sync_word_(uint8_t sync2);
